@@ -453,13 +453,14 @@ function renderHistory(){
   const el=$('#list'),ps=people();
   if(loaded.people&&histP!=='*'&&!S.people[histP])histP='*';
   const chips=`<div class="chips hchips">${[['*','Everyone'],...ps.map(p=>[p.id,p.name])].map(([v,t])=>`<button class="chip" data-hp="${esc(v)}" aria-pressed="${v===histP}">${v!=='*'?dot(v):''}${esc(t)}</button>`).join('')}</div>`;
-  const bk=`<div class="backup"><p>Save everyone's weights, machines and seat settings as an Excel file, to keep a copy outside the app.</p><button class="btn" data-act="backup">Download Excel backup</button></div><div class="backup"><p>Moving from the Gym log in Claude? Download its data file there, then pick it here.</p><button class="btn" data-act="import">Import data file</button></div>`;
+  const bk=`<div class="backup"><p>Save everyone's weights, machines and seat settings as an Excel file, to keep a copy outside the app.</p><button class="btn" data-act="backup">Download Excel backup</button></div>`;
+  const imp=`<div class="backup"><p>Moving from the Gym log in Claude? Download its data file there, then pick it here.</p><button class="btn pri" data-act="import">Import data file</button></div>`;
   const rows=[];
   for(const l of Object.values(S.logs)){if(!l||!Array.isArray(l.h)||(histP!=='*'&&l.p!==histP))continue;const m=S.machines[l.m];if(!m)continue;for(const e of l.h)rows.push({e,m,mid:l.m,pid:l.p,p:S.people[l.p]})}
   rows.sort((a,b)=>b.e.t-a.e.t);
   let prog='';
   if(histP!=='*'&&S.people[histP]){const items=machines().map(m=>({m,pr:progressOf(histP,m.id)})).filter(x=>x.pr);if(items.length)prog=`<h2 class="fl">${esc(S.people[histP].name)}'s progress</h2><div class="plist">${items.map(({m,pr})=>`<button class="hit" data-hm="${esc(m.id)}" data-hpid="${esc(histP)}"><span><b>${esc(m.name)}</b><small>${esc('Best '+fmtW(pr.best.w)+' '+pr.u+' · '+pr.pts.length+(pr.pts.length===1?' session':' sessions'))}</small></span><span><strong class="${pr.better?'up':''}">${esc(chgTxt(pr))}</strong><span class="pt">${esc('since '+fmtDate(pr.first.t))}</span></span></button>`).join('')}</div>`}
-  if(!rows.length){el.innerHTML=chips+'<p class="empty">Nothing written down yet. On the Machines tab, tap a machine to add a weight.</p>'+(Object.keys(S.machines).length?bk:'');return}
+  if(!rows.length){el.innerHTML=chips+'<p class="empty">Nothing written down yet. On the Machines tab, tap a machine to add a weight.</p>'+(Object.keys(S.machines).length?bk:'')+imp;return}
   const sess=[],byKey=new Map();
   for(const r of rows.slice(0,500)){const k=dayKey(r.e.t)+'|'+r.pid+'|'+r.mid;let g=byKey.get(k);if(!g){g={...r,k:dayKey(r.e.t),parts:[]};byKey.set(k,g);sess.push(g)}g.parts.push(r.e)}
   let html=chips+weekRow()+prog,day=null;
@@ -468,7 +469,7 @@ function renderHistory(){
     const u=unitOf(g.m),parts=g.parts.slice().sort((a,b)=>a.t-b.t);
     html+=`<button class="hit" data-hm="${esc(g.mid)}" data-hpid="${esc(g.pid)}"><span><b>${esc(g.m.name)}</b>${histP==='*'&&g.p?`<small>${dot(g.pid)} ${esc(g.p.name)}</small>`:''}</span><span>${parts.map(e=>`<span class="pt"><strong>${esc(entMain(e,g.m))}</strong> ${esc(entRS(e,g.m))}</span>`).join('')}</span></button>`;
   }
-  html+=bk;
+  html+=bk+imp;
   el.innerHTML=html;
 }
 
