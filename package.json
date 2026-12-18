@@ -1,0 +1,12 @@
+{
+  "name": "gym-log",
+  "private": true,
+  "description": "Gym log: a small family gym weights tracker",
+  "scripts": {
+    "build": "esbuild src/fb.js --bundle --format=esm --splitting --outdir=. --entry-names=[name] --chunk-names=lib-[hash] --external:./config.js --minify --target=es2020"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "firebase": "13.4.0"
+  }
+}
