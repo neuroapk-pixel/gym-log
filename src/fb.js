@@ -37,10 +37,19 @@ function askFamily() {
     const done = c => { keep(FK, c); box.hidden = true; resolve(c); };
     $('famjoin').onclick = () => {
       const c = codeFrom($('famlink').value);
-      if (!c) { err.textContent = "That doesn't look like a Gym log join link."; err.hidden = false; return; }
+      if (!c) {
+        const t = $('famlink').value.trim();
+        err.textContent = /github\.io|gym-log/i.test(t)
+          ? "That's the app's own address, not your family's join link. The join link ends in #join= and a long code. Open the Gym log where your family log is, tap Invite, copy that link and paste it here."
+          : "That doesn't look like a Gym log join link. Open the Gym log where your family log is, tap Invite, copy that link and paste it here.";
+        err.hidden = false; return;
+      }
       done(c);
     };
-    $('famnew').onclick = () => done(newCode());
+    $('famnew').onclick = () => {
+      if (!confirm('This starts a separate, empty log. If your family already has a log, paste its join link instead.\n\nStart a new log?')) return;
+      done(newCode());
+    };
   });
 }
 
