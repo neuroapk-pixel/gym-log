@@ -340,6 +340,11 @@ function fmtDate(t,long){const d=new Date(t),n=new Date();return d.toLocaleDateS
 function when(t){const k=daysAgo(t);if(k<=0)return 'Today';if(k===1)return 'Yesterday';if(k<7)return k+' days ago';return fmtDate(t)}
 function whenLong(t){const k=daysAgo(t),rel=k<=0?'today':k===1?'yesterday':k+' days ago';return fmtDate(t)+' ('+rel+')'}
 
+/* ---------- back button ---------- */
+let hs=0,skipPop=0;
+function hpush(){try{history.pushState({gym:1},'');hs++}catch(e){}}
+function hback(){if(hs>0){hs--;skipPop++;history.back()}}
+
 /* ---------- storage ---------- */
 const queue={};
 function lsSave(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
@@ -474,8 +479,8 @@ function renderHistory(){
 }
 
 /* ---------- sheets ---------- */
-function openSheet(mode,html){sheetMode=mode;const s=$('#sheet');s.innerHTML=html;s.scrollTop=0;$('#scrim').hidden=false;document.body.style.overflow='hidden'}
-function closeSheet(){ed=null;sheetMode=null;openId=null;openW=null;pending=null;$('#scrim').hidden=true;$('#sheet').innerHTML='';document.body.style.overflow=''}
+function openSheet(mode,html){if(!sheetMode)hpush();sheetMode=mode;const s=$('#sheet');s.innerHTML=html;s.scrollTop=0;$('#scrim').hidden=false;document.body.style.overflow='hidden'}
+function closeSheet(fromBack){if(sheetMode&&!fromBack)hback();ed=null;sheetMode=null;openId=null;openW=null;pending=null;$('#scrim').hidden=true;$('#sheet').innerHTML='';document.body.style.overflow=''}
 const head=t=>`<div class="shead"><h2>${esc(t)}</h2><button class="x" type="button" data-a="close" aria-label="Close">×</button></div>`;
 
 function openDetail(id){
@@ -738,7 +743,14 @@ async function backup(){
 
 /* ---------- events ---------- */
 $('#who').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='managePeople'){openPeople();return}if(b.dataset.p){setCur(b.dataset.p);render()}});
-$('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;view=b.dataset.v;render();window.scrollTo(0,0)});
+$('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;const was=view;view=b.dataset.v;if(was==='machines'&&view==='history')hpush();else if(was==='history'&&view==='machines')hback();render();window.scrollTo(0,0)});
+window.addEventListener('popstate',()=>{
+  if(skipPop){skipPop--;return}
+  hs=Math.max(0,hs-1);
+  if(!$('#cf').hidden){$('#cfn').click();if(sheetMode)hpush();return}
+  if(sheetMode){closeSheet(true);return}
+  if(view==='history'){view='machines';render();window.scrollTo(0,0)}
+});
 $('#wks').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;if(b.dataset.w==='+'){openWorkout();return}wk=b.dataset.w;keep('gymlog.wk',wk);render()});
 $('#floors').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;floorF=b.dataset.f;keep('gymlog.floor',floorF);render()});
 $('#search').addEventListener('input',e=>{query=e.target.value;renderList()});
