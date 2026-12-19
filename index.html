@@ -106,6 +106,12 @@ main{padding:4px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-i
 .x{flex:none;width:44px;height:44px;border-radius:22px;border:0;background:var(--soft);font-size:24px;line-height:1}
 .hero{border-radius:14px;overflow:hidden;background:var(--soft);aspect-ratio:4/3;margin:4px 0 10px}
 .hero.small{aspect-ratio:16/10;margin:4px 0 0}
+.galtrack{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px;scrollbar-width:none;margin:4px 0 6px}.galtrack::-webkit-scrollbar{display:none}
+.hero.gslide{flex:0 0 100%;scroll-snap-align:center;position:relative;margin:0}
+.gslide figcaption{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.62);color:#fff;font-weight:600;font-size:14px;padding:4px 10px;border-radius:12px}
+.gdots{display:flex;justify-content:center;gap:4px;margin:0 0 8px}.gdots button{width:30px;height:30px;border:0;background:transparent;padding:0;display:grid;place-items:center}
+.gdots button::after{content:'';width:11px;height:11px;border-radius:50%;background:var(--line)}.gdots button[aria-pressed=true]::after{background:var(--blue)}
+.pslot{border:1.5px solid var(--line);border-radius:12px;padding:10px;margin:6px 0}.plab{display:block;font-weight:700;margin-bottom:6px}.pslot .row{margin:8px 0 0}
 .where{font-weight:600;font-size:17px;margin:4px 0}
 .notes{color:var(--mute);margin:4px 0;white-space:pre-wrap}
 .stat{color:var(--mute);font-size:15px;margin:2px 0}
@@ -342,7 +348,9 @@ const entRSL=(e,m)=>isCardio(m)?'':isBody(m)?(e.s?e.s+' sets':''):rsLong(e);
 function bigOf(e,m){if(isBody(m))return `<span class="big">${esc(String(e.r||0))}<small>reps</small></span>`;if(isCardio(m)){const [v,u]=e.min?[e.min,'min']:e.km?[e.km,'km']:[e.w,'level'];return `<span class="big">${esc(fmtW(v))}<small>${u}</small></span>`}return `<span class="big">${esc(fmtW(e.w))}<small>${esc(unitOf(m))}</small></span>`}
 const chgTxt=pr=>pr.assist?(pr.change<0?fmtW(-pr.change)+' '+pr.u+' less help':pr.change>0?fmtW(pr.change)+' '+pr.u+' more help':'0 '+pr.u):(pr.change>0?'+':'')+fmtW(pr.change)+' '+pr.u;
 const locTxt=(m,grouped)=>(grouped?[m.area]:[m.floor&&floorName(m.floor),m.area]).filter(Boolean).join(' · ')||(grouped?'':'No location yet');
-const photoUrl=p=>!p?'':(typeof p.url==='string'&&(p.url.startsWith('/_blob/')||p.url.startsWith('https://'))?p.url:'/_blob/'+encodeURIComponent(p.id));
+const photoUrl=p=>!p?'':(typeof p.url==='string'&&(p.url.startsWith('/_blob/')||p.url.startsWith('https://')||p.url.startsWith('data:image/'))?p.url:'/_blob/'+encodeURIComponent(p.id));
+const PS=[['photo','Start position'],['pmid','Mid position'],['pend','End position']];
+const thumbOf=m=>m&&(m.photo||m.pmid||m.pend)||null;
 const pad=n=>String(n).padStart(2,'0');
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const daysAgo=t=>{const n=new Date(),d=new Date(t);return Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/864e5)};
@@ -451,9 +459,9 @@ function renderList(){
 }
 function card(m,grouped){
   const e=cur&&lastOf(cur,m.id),loc=locTxt(m,grouped);
-  if(reorder)return `<div class="card ro" data-r="${esc(m.id)}"><span class="thumb">${m.photo?`<img src="${esc(photoUrl(m.photo))}" alt="" loading="lazy">`:ICON}</span><span><b>${esc(m.name)}</b>${loc?`<span class="loc">${esc(loc)}</span>`:''}</span><span class="handle" tabindex="0" role="button" aria-label="${esc('Move '+m.name+'. Drag, or use the up and down arrow keys.')}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M4 7h16v2H4zm0 4h16v2H4zm0 4h16v2H4z"/></svg></span></div>`;
+  if(reorder)return `<div class="card ro" data-r="${esc(m.id)}"><span class="thumb">${thumbOf(m)?`<img src="${esc(photoUrl(thumbOf(m)))}" alt="" loading="lazy">`:ICON}</span><span><b>${esc(m.name)}</b>${loc?`<span class="loc">${esc(loc)}</span>`:''}</span><span class="handle" tabindex="0" role="button" aria-label="${esc('Move '+m.name+'. Drag, or use the up and down arrow keys.')}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M4 7h16v2H4zm0 4h16v2H4zm0 4h16v2H4z"/></svg></span></div>`;
   const today=e&&daysAgo(e.t)===0,sn=cur?noteOf(cur,m.id):'';
-  return `<button class="card${today?' done':''}" data-m="${esc(m.id)}"><span class="thumb">${m.photo?`<img src="${esc(photoUrl(m.photo))}" alt="" loading="lazy">`:ICON}</span><span><b>${esc(m.name)}</b>${loc?`<span class="loc">${esc(loc)}</span>`:''}${sn?`<span class="snote">${esc(sn)}</span>`:''}</span><span class="last">${e?`${bigOf(e,m)}${today?`<span class="tick">✓ Done today${entRS(e,m)?' · '+esc(entRS(e,m)):''}</span>`:`<span>${esc([entRS(e,m),when(e.t)].filter(Boolean).join(' · '))}</span>`}`:'<span class="go">Tap to add weight</span>'}</span></button>`;
+  return `<button class="card${today?' done':''}" data-m="${esc(m.id)}"><span class="thumb">${thumbOf(m)?`<img src="${esc(photoUrl(thumbOf(m)))}" alt="" loading="lazy">`:ICON}</span><span><b>${esc(m.name)}</b>${loc?`<span class="loc">${esc(loc)}</span>`:''}${sn?`<span class="snote">${esc(sn)}</span>`:''}</span><span class="last">${e?`${bigOf(e,m)}${today?`<span class="tick">✓ Done today${entRS(e,m)?' · '+esc(entRS(e,m)):''}</span>`:`<span>${esc([entRS(e,m),when(e.t)].filter(Boolean).join(' · '))}</span>`}`:'<span class="go">Tap to add weight</span>'}</span></button>`;
 }
 function welcome(){return `<div class="welcome"><h2>Set up your gym</h2><ol><li>Add the people you train with, using the button in the blue bar.</li><li>Add each machine with where it is, a photo if you like, and everyone's current weight.</li><li>At the gym, tap a machine to write down the weight, reps and sets. Every entry is kept with its date on the History tab.</li><li>Group machines into workouts like Leg day with the + Workout button.</li></ol><button class="btn pri" data-act="add">+ Add a machine</button></div>`}
 
@@ -496,11 +504,19 @@ function openSheet(mode,html){if(!sheetMode)hpush();sheetMode=mode;const s=$('#s
 function closeSheet(fromBack){if(sheetMode&&!fromBack)hback();ed=null;sheetMode=null;openId=null;openW=null;pending=null;$('#scrim').hidden=true;$('#sheet').innerHTML='';document.body.style.overflow=''}
 const head=t=>`<div class="shead"><h2>${esc(t)}</h2><button class="x" type="button" data-a="close" aria-label="Close">×</button></div>`;
 
+function galHtml(m){const ps=PS.filter(([k])=>m[k]);if(!ps.length)return '';
+  if(ps.length===1&&ps[0][0]==='photo')return `<div class="hero"><img src="${esc(photoUrl(m.photo))}" alt="${esc('Photo of '+m.name)}"></div>`;
+  return `<div class="gal" data-gal><div class="galtrack">${ps.map(([k,l])=>`<figure class="hero gslide"><img src="${esc(photoUrl(m[k]))}" alt="${esc(l+', '+m.name)}"><figcaption>${esc(l)}</figcaption></figure>`).join('')}</div>${ps.length>1?`<div class="gdots">${ps.map(([k,l],i)=>`<button type="button" data-gi="${i}" aria-label="${esc('Show '+l)}" aria-pressed="${i===0}"></button>`).join('')}</div>`:''}</div>`}
+function wireGal(){const g=$('[data-gal]');if(!g)return;const tr=g.querySelector('.galtrack'),ds=[...g.querySelectorAll('[data-gi]')],n=tr.children.length;
+  const go=i=>tr.scrollTo({left:i*tr.clientWidth,behavior:'smooth'});
+  ds.forEach(d=>d.onclick=()=>go(+d.dataset.gi));
+  tr.onclick=()=>{if(n<2)return;const i=Math.round(tr.scrollLeft/Math.max(1,tr.clientWidth));go((i+1)%n)};
+  tr.onscroll=()=>{const i=Math.round(tr.scrollLeft/Math.max(1,tr.clientWidth));ds.forEach((d,j)=>d.setAttribute('aria-pressed',String(i===j)))}}
 function openDetail(id){
   const m=S.machines[id];if(!m)return;openId=id;ed=null;const ps=people();
   const inW=workouts().filter(w=>itemsOf(w).includes(id)).map(w=>w.name);
   openSheet('detail',head(m.name)+
-  (m.photo?`<div class="hero"><img src="${esc(photoUrl(m.photo))}" alt="${esc('Photo of '+m.name)}"></div>`:'')+
+  galHtml(m)+
   `<p class="where">${esc(locTxt(m,false))}</p>${isAssist(m)?'<p class="stat">Assisted machine: less weight means progress</p>':''}${isCardio(m)?'<p class="stat">Cardio: minutes, distance and level</p>':''}${isBody(m)?'<p class="stat">Bodyweight: reps and sets only</p>':''}${inW.length?`<p class="stat">${esc('Part of '+inW.join(', '))}</p>`:''}${m.notes?`<p class="notes">${esc(m.notes)}</p>`:''}
   <div class="log"><div class="lh">${isCardio(m)?'Add a session':isBody(m)?'Add reps':'Add a weight'}</div>${ps.length?`<label class="for">For <select id="lp">${ps.map(p=>`<option value="${esc(p.id)}"${p.id===cur?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
   <label class="seat"><span id="snl">Seat and settings</span><input id="lnote" maxlength="120" autocomplete="off" placeholder="For example seat 4, back pad 2"></label>
@@ -513,7 +529,7 @@ ${isCardio(m)?`  <div class="unit" id="lu"></div><div id="lnext"></div>
   <h3 class="sub">Everyone at this machine</h3><div id="dEvery"></div>
   <h3 class="sub" id="gHead">Progress</h3><div id="dProg"></div><h3 class="sub" id="hHead">History</h3><p class="stat" id="dStat"></p><div id="dHist"></div>
   <div class="row"><button class="btn" type="button" data-a="edit">Edit machine</button></div>`);
-  fillLogger();detailParts();
+  fillLogger();detailParts();wireGal();
 }
 function fillLogger(keep){
   const m=S.machines[openId];if(!m||!$('#ld'))return;const e=cur&&lastOf(cur,openId),c=isCardio(m);
@@ -582,7 +598,7 @@ async function saveLog(){
 }
 
 function openEdit(id){
-  const m=id?S.machines[id]:null;openId=id||null;pending=null;
+  const m=id?S.machines[id]:null;openId=id||null;pending={};
   const fl=floors().filter(Boolean),ws=workouts(),ps=people();
   const inW=w=>m?itemsOf(w).includes(id):w.id===wk;
   openSheet('edit',head(m?'Edit machine':'Add a machine')+`<form id="ef" novalidate>
@@ -594,25 +610,34 @@ function openEdit(id){
   ${m?'':`<div class="f"><span>Current weights (optional)</span>${ps.length?ps.map(p=>`<label class="pw"><span>${esc(p.name)}</span><input type="number" inputmode="decimal" step="any" min="0" placeholder="Weight" data-pw="${esc(p.id)}" aria-label="${esc(p.name+' weight')}"></label>`).join(''):'<p class="empty">Add people first and you can fill in their weights here too.</p>'}</div>`}
   <div class="f"><span>Workouts</span>${ws.length?`<div class="checks">${ws.map(w=>`<label class="ck"><input type="checkbox" data-wk="${esc(w.id)}"${inW(w)?' checked':''}><span>${esc(w.name)}</span></label>`).join('')}</div>`:'<p class="empty">No workouts yet. Make one with + Workout above the list.</p>'}</div>
   <label class="f"><span>Notes</span><textarea id="eno" rows="2" placeholder="Seat on 4, back pad on 2">${esc(m&&m.notes)}</textarea></label>
-  <div class="f"><span>Photo</span><div id="pv" class="hero small" hidden></div><p id="pnone" class="empty" hidden></p>
-  <div class="row" id="pbtns"><label class="btn" for="pf"><span id="pick">Take or choose a photo</span></label><input class="vh" type="file" id="pf" accept="image/*"><button type="button" class="btn" data-a="rmphoto">Remove photo</button></div></div>
+  <div class="f"><span>Photos</span><p id="pnone" class="empty" hidden></p><div id="pslots">${PS.map(([k,l])=>`<div class="pslot"><span class="plab">${esc(l)}${k==='photo'?'':' (if needed)'}</span><div class="hero small" data-pv="${k}" hidden></div><div class="row"><label class="btn" for="pf-${k}"><span data-pick="${k}">Add photo</span></label><input class="vh" type="file" id="pf-${k}" data-pf="${k}" accept="image/*"><button type="button" class="btn" data-a="rmphoto" data-slot="${k}">Remove</button></div></div>`).join('')}</div></div>
   <div class="row">${m?'<button type="button" class="btn del" data-a="delm">Delete</button>':''}<span class="grow"></span><button type="button" class="btn" data-a="${m?'back':'close'}">Cancel</button><button class="btn pri" id="esave">Save</button></div>
   </form>`);
   $('#ef').onsubmit=ev=>{ev.preventDefault();saveMachine()};
   const syncU=()=>{const u=$('#eu').value,nw=u==='cardio'||u==='body';const a=$('#eas');if(a)a.closest('.f').style.display=nw?'none':'';const pw=$('[data-pw]');if(pw)pw.closest('.f').style.display=nw?'none':''};$('#eu').onchange=syncU;syncU();
-  $('#pf').onchange=async ev=>{const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f)return;
+  for(const inp of $$('[data-pf]'))inp.onchange=async ev=>{const k=inp.dataset.pf,f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f)return;
     const blob=await shrink(f);if(!blob){toast("That photo couldn't be read. Try another one.");return}
-    if(pending&&pending.url)URL.revokeObjectURL(pending.url);pending={blob,url:URL.createObjectURL(blob)};drawPreview()};
+    if(!pending)pending={};const p=pending[k];if(p&&p.url)URL.revokeObjectURL(p.url);pending[k]={blob,url:URL.createObjectURL(blob)};drawPreview()};
   drawPreview();
   if(!m)$('#en').focus();
 }
 function drawPreview(){
-  const pv=$('#pv');if(!pv)return;const m=openId&&S.machines[openId];
-  const can=!!assets;$('#pbtns').hidden=!can;
+  const box=$('#pslots');if(!box)return;const m=openId&&S.machines[openId];
+  const can=!!assets;box.hidden=!can;
   const none=$('#pnone');none.hidden=can;none.textContent="Photos can't be added right now.";
-  let src='';if(pending&&pending!=='remove')src=pending.url;else if(pending!=='remove'&&m&&m.photo)src=photoUrl(m.photo);
-  pv.innerHTML=src?`<img src="${esc(src)}" alt="">`:'';pv.hidden=!src;
-  $('[data-a=rmphoto]').hidden=!src;$('#pick').textContent=src?'Change photo':'Take or choose a photo';
+  for(const [k] of PS){const p=pending&&pending[k];let src='';if(p&&p!=='remove')src=p.url;else if(p!=='remove'&&m&&m[k])src=photoUrl(m[k]);
+    const pv=box.querySelector(`[data-pv="${k}"]`);pv.innerHTML=src?`<img src="${esc(src)}" alt="">`:'';pv.hidden=!src;
+    box.querySelector(`[data-a=rmphoto][data-slot="${k}"]`).hidden=!src;box.querySelector(`[data-pick="${k}"]`).textContent=src?'Change photo':'Add photo'}
+}
+const PMAX=330000,PBUDGET=900000;
+const isData=p=>p&&typeof p.url==='string'&&p.url.startsWith('data:');
+async function fitPhotos(ph){
+  const tot=()=>PS.reduce((a,[k])=>a+(isData(ph[k])?ph[k].url.length:0),0);
+  for(const lim of [300000,240000,180000]){if(tot()<=PBUDGET)return;
+    for(const [k] of PS.slice().sort((a,b)=>(isData(ph[b[0]])?ph[b[0]].url.length:0)-(isData(ph[a[0]])?ph[a[0]].url.length:0))){
+      if(tot()<=PBUDGET)return;if(!isData(ph[k])||ph[k].url.length<=lim)continue;
+      const blob=await (await fetch(ph[k].url)).blob();const r=await assets.upload(blob,{max:lim});ph[k]={id:r.id,url:r.url}}}
+  if(tot()>PBUDGET)throw {code:'too_large',message:'Those photos are too large together. Try fewer or smaller photos.'};
 }
 async function shrink(file){
   const url=URL.createObjectURL(file);
@@ -629,22 +654,23 @@ async function saveMachine(){
   const name=$('#en').value.trim();if(!name){toast('Give the machine a name.');$('#en').focus();return}
   const id=openId||uid(),old=S.machines[id];
   const m={name,floor:$('#efl').value.trim(),area:$('#ea').value.trim(),unit:$('#eu').value,notes:$('#eno').value.trim(),o:old&&old.o||Date.now()};if(old&&typeof old.ord==='number')m.ord=old.ord;if($('#eas').checked&&m.unit!=='cardio'&&m.unit!=='body')m.assist=true;
-  let photo=old&&old.photo||null,drop=null;
-  if(pending==='remove'){drop=photo;photo=null}
-  else if(pending){
+  const ph={},drops=[];for(const [k] of PS)ph[k]=old&&old[k]||null;
+  for(const [k] of PS)if(pending&&pending[k]==='remove'){if(ph[k])drops.push(ph[k]);ph[k]=null}
+  const ups=PS.filter(([k])=>pending&&pending[k]&&pending[k]!=='remove');
+  if(ups.length){
     if(!assets){toast("Photos can't be saved right now.");return}
-    const b=$('#esave');b.disabled=true;b.textContent='Uploading photo…';
-    try{const r=await assets.upload(pending.blob);drop=photo;photo={id:r.id,url:r.url}}
-    catch(e){b.disabled=false;b.textContent='Save';toast(e&&e.code==='unsupported_type'&&e.message?e.message:"The photo didn't upload. Try again, or remove it and save.");return}
+    const b=$('#esave');b.disabled=true;b.textContent=ups.length>1?'Saving photos…':'Saving photo…';
+    try{for(const [k] of ups){const r=await assets.upload(pending[k].blob,{max:PMAX});if(ph[k])drops.push(ph[k]);ph[k]={id:r.id,url:r.url}}await fitPhotos(ph)}
+    catch(e){b.disabled=false;b.textContent='Save';toast(e&&(e.code==='unsupported_type'||e.code==='too_large')&&e.message?e.message:"The photo didn't save. Try again, or remove it and save.");return}
   }
-  if(photo)m.photo=photo;
+  for(const [k] of PS)if(ph[k])m[k]=ph[k];
   const wsel=$$('[data-wk]').map(c=>[c.dataset.wk,c.checked]);
   const starts=$$('[data-pw]').map(i=>[i.dataset.pw,parseFloat(i.value)]).filter(([,v])=>isFinite(v)&&v>=0);
   put('machines',id,m);
   for(const [wid,on] of wsel){const w=S.workouts[wid];if(!w)continue;const it=itemsOf(w),has=it.includes(id);if(on&&!has)put('workouts',wid,{...w,items:[...it,id]});else if(!on&&has)put('workouts',wid,{...w,items:it.filter(x=>x!==id)})}
   for(const [pid,v] of starts)if(S.people[pid]&&m.unit!=='cardio'&&m.unit!=='body')addEntry(pid,id,{w:v,r:0,s:0,t:Date.now()});
-  if(drop&&drop.id&&assets)assets.delete(drop.id).catch(()=>{});
-  if(pending&&pending.url)URL.revokeObjectURL(pending.url);
+  for(const d of drops)if(d&&d.id&&assets)assets.delete(d.id).catch(()=>{});
+  for(const [k] of PS){const p=pending&&pending[k];if(p&&p.url)URL.revokeObjectURL(p.url)}
   pending=null;openDetail(id);toast(old?'Machine saved':'Machine added');
 }
 
@@ -828,7 +854,7 @@ $('#sheet').addEventListener('click',async e=>{
     h[i]=ne;ed=null;putLog(l.p,l.m,h);fillLogger(true);detailParts();
     const same=(x,y)=>x.t===y.t&&x.w===y.w&&(x.r||0)===(y.r||0)&&(x.s||0)===(y.s||0)&&(x.min||0)===(y.min||0)&&(x.km||0)===(y.km||0);
     toast('Entry changed','Undo',()=>{const c=S.logs[key];if(!c||!Array.isArray(c.h))return;const hh=[...c.h],j=hh.findIndex(x=>same(x,ne));if(j<0)return;hh[j]=old;putLog(c.p,c.m,hh);if(sheetMode==='detail')fillLogger(true)})}
-  else if(a==='rmphoto'){if(pending&&pending.url)URL.revokeObjectURL(pending.url);pending='remove';drawPreview()}
+  else if(a==='rmphoto'){const k=b.dataset.slot||'photo';if(!pending)pending={};const p=pending[k];if(p&&p.url)URL.revokeObjectURL(p.url);pending[k]='remove';drawPreview()}
   else if(a==='delm'){const id=openId,m=S.machines[id];if(!m)return;if(!await ask(`Delete ${m.name}? Everyone's weights for it go too.`,'Delete'))return;
     const ph=m.photo;closeSheet();del('machines',id);for(const k of Object.keys(S.logs))if(S.logs[k]&&S.logs[k].m===id)del('logs',k);
     for(const w of workouts())if(itemsOf(w).includes(id)){const {id:wid,...rest}=w;put('workouts',wid,{...rest,items:itemsOf(w).filter(x=>x!==id)})}

@@ -53,24 +53,24 @@ function askFamily() {
   });
 }
 
-async function shrinkToDataUrl(blob) {
+async function shrinkToDataUrl(blob, max = 600000) {
   const url = URL.createObjectURL(blob);
   try {
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
-    for (const [side, q] of [[900, .72], [700, .65], [520, .6]]) {
+    for (const [side, q] of [[900, .72], [800, .66], [700, .62], [600, .58], [520, .55], [420, .5]]) {
       const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
       const c = document.createElement('canvas');
       c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       const d = c.toDataURL('image/jpeg', q);
-      if (d.length < 600000) return d;
+      if (d.length < max) return d;
     }
     throw {code: 'too_large', message: 'That photo is too large. Try another one.'};
   } finally { URL.revokeObjectURL(url); }
 }
 
 const assets = {
-  async upload(blob) { return {id: null, url: await shrinkToDataUrl(blob)}; },
+  async upload(blob, opts) { return {id: null, url: await shrinkToDataUrl(blob, opts && opts.max || 600000)}; },
   async delete() {},
 };
 
