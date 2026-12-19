@@ -38,6 +38,10 @@ h1{font:700 38px/1.05 'Barlow Condensed',sans-serif;margin:0;flex:1}
 .lbl{font-size:14px;opacity:.85;margin:10px 0 2px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
+#who,#wks{flex-wrap:wrap;overflow:visible}
+#floors{gap:6px;padding:2px 0}
+#floors .chip{min-height:30px;padding:0 10px;border-radius:15px;font-size:13px;font-weight:500;color:var(--mute)}
+#floors .chip[aria-pressed=true]{color:var(--bg)}
 .chip{flex:none;min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--ovl,rgba(255,255,255,.5));background:transparent;color:var(--pct,#fff);font-weight:600;font-size:16px}
 .chip[aria-pressed=true]{background:var(--yel);border-color:var(--yel);color:#111}
 #who .chip{display:inline-flex;align-items:center;gap:8px}
@@ -70,6 +74,8 @@ main{padding:4px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-i
 .big small{font-size:16px;margin-left:3px;color:var(--mute);font-weight:600}
 .last span:not(.big){display:block;font-size:13px;color:var(--mute);margin-top:3px;white-space:nowrap}
 .tools{display:flex;justify-content:flex-end;gap:8px;margin:10px 0 0}
+.tools.bot{justify-content:flex-start;margin:28px 0 0}
+.tools.bot .btn:not(.pri){font-size:14px;min-height:40px;color:var(--mute)}
 .tools .btn{min-height:44px}
 .handle{display:grid;place-items:center;width:52px;height:52px;border-radius:12px;background:var(--soft);color:var(--mute);touch-action:none;cursor:grab}
 .card.ro{cursor:default}
@@ -454,7 +460,9 @@ function renderList(){
   if(q&&reorder)reorder=false;
   const inW=wk!=='*'&&S.workouts[wk],grouped=!inW&&floorF==='*'&&floors().length>1;
   const wsAll=workouts(),wro=reorder&&wsAll.length>1;
-  const tools=(ms.length>1||wsAll.length>1)&&!q?`<div class="tools"><button class="btn${reorder?' pri':''}" data-act="reorder">${reorder?'Done':'Reorder'}</button></div>${reorder?`<p class="reohint">${wro?(inW?'Drag the handle to move a workout, or to set the order of machines in '+inW.name+'.':'Drag the handle to move a workout, or a machine within its floor.')+' The new order shows for everyone.':inW?'Drag the handle to set the order of machines in '+inW.name+'. The new order shows for everyone.':'Drag the handle to move a machine within its floor.'}</p>`:''}`:'';
+  const canRo=(ms.length>1||wsAll.length>1)&&!q;
+  const tools=canRo&&reorder?`<div class="tools"><button class="btn pri" data-act="reorder">Done</button></div><p class="reohint">${wro?(inW?'Drag the handle to move a workout, or to set the order of machines in '+inW.name+'.':'Drag the handle to move a workout, or a machine within its floor.')+' The new order shows for everyone.':inW?'Drag the handle to set the order of machines in '+inW.name+'. The new order shows for everyone.':'Drag the handle to move a machine within its floor.'}</p>`:'';
+  const toolsB=canRo?`<div class="tools bot"><button class="btn${reorder?' pri':''}" data-act="reorder">${reorder?'Done':'Reorder'}</button></div>`:'';
   let html=top+tools,lastF=null,open=false;
   if(wro){html+='<h2 class="fl">Workouts</h2><div class="grp" data-g="w">'+wsAll.map(w=>{const n=itemsOf(w).filter(i=>S.machines[i]).length;return `<div class="card ro" data-r="${esc(w.id)}"><span class="thumb">${ICON}</span><span><b>${esc(w.name)}</b><span class="loc">${esc(n+(n===1?' machine':' machines'))}</span></span><span class="handle" tabindex="0" role="button" aria-label="${esc('Move '+w.name+'. Drag, or use the up and down arrow keys.')}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M4 7h16v2H4zm0 4h16v2H4zm0 4h16v2H4z"/></svg></span></div>`}).join('')+'</div>';if(!grouped&&ms.length>1)html+='<h2 class="fl">Machines</h2>'}
   const msR=wro&&ms.length<2?[]:ms;
@@ -464,6 +472,7 @@ function renderList(){
     html+=card(m,grouped);
   }
   if(open)html+='</div>';
+  html+=toolsB;
   el.innerHTML=html;
 }
 function card(m,grouped){
