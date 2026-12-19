@@ -424,7 +424,7 @@ function renderList(){
   if(!Object.keys(S.machines).length){el.innerHTML=loaded.machines?welcome():'<p class="empty">Loading your machines…</p>';return}
   let top='',pool=machines();
   if(wk!=='*'){
-    const w=S.workouts[wk],ids=itemsOf(w);pool=pool.filter(m=>ids.includes(m.id));
+    const w=S.workouts[wk],ids=itemsOf(w);pool=pool.filter(m=>ids.includes(m.id)).sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));
     const t=lastDone(ids.filter(i=>S.machines[i]),cur&&S.people[cur]?cur:null);
     const pc=cur&&S.people[cur]?cur:null,nd=pc?pool.filter(m=>{const e=lastOf(pc,m.id);return e&&daysAgo(e.t)===0}).length:0;
     const sub=nd?`${nd} of ${pool.length} done today by ${S.people[pc].name}`:pool.length+(pool.length===1?' machine':' machines')+(t?' · last done '+whenLong(t):' · not done yet');
@@ -435,15 +435,15 @@ function renderList(){
   const ms=pool.filter(m=>(floorF==='*'||(m.floor||'')===floorF)&&(!q||[m.name,m.area,m.floor,m.notes].join(' ').toLowerCase().includes(q)));
   if(!ms.length){el.innerHTML=top+'<p class="empty">No machines match.</p>';return}
   if(q&&reorder)reorder=false;
-  const grouped=floorF==='*'&&floors().length>1;
+  const inW=wk!=='*'&&S.workouts[wk],grouped=!inW&&floorF==='*'&&floors().length>1;
   const wsAll=workouts(),wro=reorder&&wsAll.length>1;
-  const tools=(ms.length>1||wsAll.length>1)&&!q?`<div class="tools"><button class="btn${reorder?' pri':''}" data-act="reorder">${reorder?'Done':'Reorder'}</button></div>${reorder?`<p class="reohint">${wro?'Drag the handle to move a workout, or a machine within its floor. The new order shows for everyone.':'Drag the handle to move a machine within its floor.'}</p>`:''}`:'';
+  const tools=(ms.length>1||wsAll.length>1)&&!q?`<div class="tools"><button class="btn${reorder?' pri':''}" data-act="reorder">${reorder?'Done':'Reorder'}</button></div>${reorder?`<p class="reohint">${wro?(inW?'Drag the handle to move a workout, or to set the order of machines in '+inW.name+'.':'Drag the handle to move a workout, or a machine within its floor.')+' The new order shows for everyone.':inW?'Drag the handle to set the order of machines in '+inW.name+'. The new order shows for everyone.':'Drag the handle to move a machine within its floor.'}</p>`:''}`:'';
   let html=top+tools,lastF=null,open=false;
   if(wro){html+='<h2 class="fl">Workouts</h2><div class="grp" data-g="w">'+wsAll.map(w=>{const n=itemsOf(w).filter(i=>S.machines[i]).length;return `<div class="card ro" data-r="${esc(w.id)}"><span class="thumb">${ICON}</span><span><b>${esc(w.name)}</b><span class="loc">${esc(n+(n===1?' machine':' machines'))}</span></span><span class="handle" tabindex="0" role="button" aria-label="${esc('Move '+w.name+'. Drag, or use the up and down arrow keys.')}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M4 7h16v2H4zm0 4h16v2H4zm0 4h16v2H4z"/></svg></span></div>`}).join('')+'</div>';if(!grouped&&ms.length>1)html+='<h2 class="fl">Machines</h2>'}
   const msR=wro&&ms.length<2?[]:ms;
   for(const m of (reorder?msR:ms)){
-    const f=m.floor||'';
-    if(lastF===null||f!==lastF){if(open)html+='</div>';if(grouped)html+=`<h2 class="fl">${esc(floorName(f))}</h2>`;html+='<div class="grp">';open=true;lastF=f}
+    const f=inW?'':m.floor||'';
+    if(lastF===null||f!==lastF){if(open)html+='</div>';if(grouped)html+=`<h2 class="fl">${esc(floorName(f))}</h2>`;html+=inW?'<div class="grp" data-g="wm">':'<div class="grp">';open=true;lastF=f}
     html+=card(m,grouped);
   }
   if(open)html+='</div>';
@@ -838,6 +838,7 @@ $('#sheet').addEventListener('click',async e=>{
     del('people',id);for(const k of Object.keys(S.logs))if(S.logs[k]&&S.logs[k].p===id)del('logs',k);if(cur===id){cur=null;const f=people()[0];if(f)setCur(f.id)}drawPeople();render()}
 });
 function commitOrder(grp){
+  if(grp.dataset.g==='wm'){const w=S.workouts[wk];if(!w)return;const vis=[...grp.querySelectorAll('[data-r]')].map(c=>c.dataset.r),set=new Set(vis),it=itemsOf(w);let k=0;const merged=it.map(id=>set.has(id)?vis[k++]:id);if(merged.join()!==it.join())put('workouts',wk,{...w,items:merged});return}
   if(grp.dataset.g==='w'){const ids=[...grp.querySelectorAll('[data-r]')].map(c=>c.dataset.r).filter(id=>S.workouts[id]);ids.forEach((id,i)=>{const w=S.workouts[id];if(w&&w.o!==i+1)put('workouts',id,{...w,o:i+1})});renderWks();return}
   const vis=[...grp.querySelectorAll('[data-r]')].map(c=>c.dataset.r).filter(id=>S.machines[id]);if(!vis.length)return;
   const f=S.machines[vis[0]].floor||'';
