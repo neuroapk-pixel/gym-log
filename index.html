@@ -42,6 +42,8 @@ h1{font:700 38px/1.05 'Barlow Condensed',sans-serif;margin:0;flex:1}
 #floors{gap:6px;padding:2px 0}
 #floors .chip{min-height:30px;padding:0 10px;border-radius:15px;font-size:13px;font-weight:500;color:var(--mute)}
 #floors .chip[aria-pressed=true]{color:var(--bg)}
+#wks .chip.minor{min-height:30px;padding:0 10px;border-radius:15px;font-size:13px;font-weight:500;color:var(--mute);align-self:center}
+.bar #wks .chip.minor[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .chip{flex:none;min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--ovl,rgba(255,255,255,.5));background:transparent;color:var(--pct,#fff);font-weight:600;font-size:16px}
 .chip[aria-pressed=true]{background:var(--yel);border-color:var(--yel);color:#111}
 #who .chip{display:inline-flex;align-items:center;gap:8px}
@@ -330,8 +332,8 @@ const UNIT={kg:'kg',lb:'lb',level:'level',cardio:'level',body:'reps'};
 const LS='gymlog.v1';
 const ICON='<svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><g fill="currentColor"><rect x="4" y="17" width="6" height="14" rx="2"/><rect x="11" y="11" width="6" height="26" rx="2"/><rect x="31" y="11" width="6" height="26" rx="2"/><rect x="38" y="17" width="6" height="14" rx="2"/><rect x="17" y="22" width="14" height="4"/></g></svg>';
 let reorder=false,drag=null;
-let db=null,assets=null,cur=null,floorF='*',wk='*',view='machines',histP='*',query='',openId=null,openW=null,sheetMode=null,pending=null;
-try{cur=localStorage.getItem('gymlog.cur');floorF=localStorage.getItem('gymlog.floor')||'*';wk=localStorage.getItem('gymlog.wk')||'*'}catch(e){}
+let wkSet=false,db=null,assets=null,cur=null,floorF='*',wk='*',view='machines',histP='*',query='',openId=null,openW=null,sheetMode=null,pending=null;
+try{cur=localStorage.getItem('gymlog.cur');floorF=localStorage.getItem('gymlog.floor')||'*';wk=localStorage.getItem('gymlog.wk')||'*';wkSet=localStorage.getItem('gymlog.wk')!==null}catch(e){}
 const keep=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const setCur=id=>{cur=id;keep('gymlog.cur',id)};
 const list=c=>Object.entries(S[c]).map(([id,v])=>({...v,id}));
@@ -432,8 +434,9 @@ function renderWho(){renderRemind();
 }
 function renderWks(){
   const ws=workouts();
-  if(loaded.workouts&&wk!=='*'&&!S.workouts[wk])wk='*';
-  $('#wks').innerHTML=[['*','All machines'],...ws.map(w=>[w.id,w.name])].map(([v,t])=>`<button class="chip" data-w="${esc(v)}" aria-pressed="${v===wk}">${esc(t)}</button>`).join('')+'<button class="chip add" data-w="+">+ Workout</button>';
+  if(loaded.workouts&&wk!=='*'&&!S.workouts[wk])wk=ws.length?ws[0].id:'*';
+  if(loaded.workouts&&!wkSet&&wk==='*'&&ws.length){wk=ws[0].id;wkSet=true}
+  $('#wks').innerHTML=ws.map(w=>`<button class="chip" data-w="${esc(w.id)}" aria-pressed="${w.id===wk}">${esc(w.name)}</button>`).join('')+'<button class="chip add" data-w="+">+ Workout</button>'+`<button class="chip minor" data-w="*" aria-pressed="${wk==='*'}">All machines</button>`;
 }
 function renderFloors(){
   const fs=floors();
