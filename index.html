@@ -144,9 +144,10 @@ main{padding:4px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-i
 .snote{display:block;font-size:13px;color:var(--mute);margin-top:2px}
 .card.done{border-color:var(--pcd,var(--blue));box-shadow:inset 6px 0 0 var(--pc,var(--blue))}
 .tick{display:inline-flex!important;align-items:center;gap:4px;background:var(--pc,var(--blue));color:#1f2128!important;border-radius:8px;padding:2px 7px;font-weight:700}
-.swatches{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,44px);gap:8px;margin:2px 0 8px}
-.sw{width:44px;height:44px;border-radius:50%;border:3px solid transparent;box-shadow:inset 0 0 0 3px var(--card),0 0 0 1px rgba(0,0,0,.15)}
-.sw[aria-pressed=true]{border-color:var(--ink)}
+.swatches{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,44px);gap:14px;margin:6px 0 12px;padding:0 4px}
+.sw{position:relative;width:44px;height:44px;border-radius:50%;border:0;box-shadow:0 0 0 1px rgba(0,0,0,.18);transition:transform .12s}
+.sw[aria-pressed=true]{transform:scale(1.14);box-shadow:0 0 0 3px var(--card),0 0 0 6px var(--ink)}
+.sw[aria-pressed=true]::after{content:'';position:absolute;left:50%;top:46%;width:10px;height:19px;border:solid #15171c;border-width:0 4px 4px 0;transform:translate(-50%,-50%) rotate(45deg)}
 .prow2{border-bottom:1px solid var(--line);padding-bottom:4px}
 .backup{margin:22px 0 8px;padding:14px;background:var(--soft);border-radius:14px}
 .backup p{margin:0 0 10px;color:var(--mute);font-size:14px}
@@ -251,7 +252,7 @@ const COLS=['people','machines','logs','workouts'];
 const S={people:{},machines:{},logs:{},workouts:{}};
 const loaded={people:false,machines:false,logs:false,workouts:false};
 const STEP={kg:2.5,lb:5,level:1};
-const PAL=[['Sky','#a9d6f5'],['Rose','#f7b9c6'],['Mint','#b4e6c9'],['Lavender','#cfc0f5'],['Peach','#fcc8a4'],['Lemon','#f6e49c'],['Aqua','#a5e2dd'],['Lilac','#ebbce9'],['Sage','#cddcb2'],['Sand','#e7d4bd']];
+const PAL=[['Blue','#8fc3f4'],['Pink','#f7aac6'],['Green','#8fdc9c'],['Purple','#c2adf6'],['Orange','#fcb37c'],['Yellow','#f5de6e'],['Teal','#5fcfc4'],['Magenta','#eba2ea'],['Coral','#f5938a'],['Grey','#c9ced8']];
 function shade(hex,f){const n=parseInt(hex.slice(1),16);const c=[n>>16,(n>>8)&255,n&255].map(v=>Math.round(v*f));return '#'+c.map(v=>v.toString(16).padStart(2,'0')).join('')}
 function colIdx(id){const p=S.people[id];if(!p)return 0;if(Number.isInteger(p.c)&&p.c>=0&&p.c<PAL.length)return p.c;const i=people().findIndex(x=>x.id===id);return (i<0?0:i)%PAL.length}
 const colOf=id=>PAL[colIdx(id)][1];
