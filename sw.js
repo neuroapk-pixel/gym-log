@@ -1,5 +1,5 @@
 // Keeps the Gym log working with weak or no signal at the gym.
-const CACHE = 'gymlog-fad5a18f15';
+const CACHE = 'gymlog-326b3ba8eb';
 const FILES = [
   './config.js',
   './fb.js',

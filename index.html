@@ -20,7 +20,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#111215);--ink:light-dark(#15171c,#eef0f4);--mute:light-dark(#5b6170,#a5abb7);--line:light-dark(#e2e4ea,#2b2e36);--card:light-dark(#fff,#1a1c22);--soft:light-dark(#eef1f6,#21242b);--blue:#1747d1;--band:light-dark(#1747d1,#14389e);--yel:#ffcc00;--red:light-dark(#c8281c,#ff6b5e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;padding-bottom:calc(100px + env(safe-area-inset-bottom))}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--yel);outline-offset:2px}
@@ -103,6 +103,8 @@ main{padding:4px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-i
 .hchips{margin-top:8px}
 .hchips .chip{color:var(--ink);border-color:var(--line)}
 .hchips .chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.lockscroll{position:fixed;left:0;right:0;width:100%;overflow:hidden}
+header,main{overflow-x:clip}
 .fab{position:fixed;z-index:6;right:max(16px,env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));min-height:56px;padding:0 24px;border-radius:28px;border:0;background:var(--blue);color:#fff;font-weight:700;font-size:17px;box-shadow:0 6px 20px rgba(0,0,0,.28)}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-weight:600;font-size:16px}
 .btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
@@ -527,8 +529,11 @@ function renderHistory(){
 }
 
 /* ---------- sheets ---------- */
-function openSheet(mode,html){if(!sheetMode)hpush();sheetMode=mode;const s=$('#sheet');s.innerHTML=html;s.scrollTop=0;$('#scrim').hidden=false;document.body.style.overflow='hidden'}
-function closeSheet(fromBack){if(sheetMode&&!fromBack)hback();ed=null;sheetMode=null;openId=null;openW=null;pending=null;$('#scrim').hidden=true;$('#sheet').innerHTML='';document.body.style.overflow=''}
+let lockN=0,lockY=0,sheetLock=false;
+function lockScroll(){if(lockN++)return;lockY=window.scrollY||window.pageYOffset||0;const b=document.body;b.style.top=-lockY+'px';b.classList.add('lockscroll')}
+function unlockScroll(){if(!lockN||--lockN)return;const b=document.body;b.classList.remove('lockscroll');b.style.top='';window.scrollTo(0,lockY)}
+function openSheet(mode,html){if(!sheetMode)hpush();sheetMode=mode;const s=$('#sheet');s.innerHTML=html;s.scrollTop=0;$('#scrim').hidden=false;if(!sheetLock){sheetLock=true;lockScroll()}}
+function closeSheet(fromBack){if(sheetMode&&!fromBack)hback();ed=null;sheetMode=null;openId=null;openW=null;pending=null;$('#scrim').hidden=true;$('#sheet').innerHTML='';if(sheetLock){sheetLock=false;unlockScroll()}}
 const head=t=>`<div class="shead"><h2>${esc(t)}</h2><button class="x" type="button" data-a="close" aria-label="Close">×</button></div>`;
 
 function galHtml(m){const ps=PS.filter(([k])=>m[k]);if(!ps.length)return '';
@@ -737,7 +742,7 @@ function openPeople(){
 function drawPeople(){const ps=people();$('#plist').innerHTML=ps.length?ps.map(p=>`<div class="prow2"><input value="${esc(p.name)}" data-rn="${esc(p.id)}" aria-label="Name" autocomplete="off"><button class="btn del" type="button" data-a="delp" data-p="${esc(p.id)}">Remove</button><div class="range"><span>Reps</span><input type="number" inputmode="numeric" min="1" max="50" data-lo="${esc(p.id)}" value="${planOf(p.id).lo}" aria-label="${esc('Lowest reps for '+p.name)}"><span>to</span><input type="number" inputmode="numeric" min="1" max="50" data-hi="${esc(p.id)}" value="${planOf(p.id).hi}" aria-label="${esc('Highest reps for '+p.name)}"><span>, go up after</span><select data-need="${esc(p.id)}" aria-label="${esc('Sessions at the top before going up, for '+p.name)}">${[1,2,3].map(n=>`<option value="${n}"${planOf(p.id).need===n?' selected':''}>${n} ${n===1?'session':'sessions'}</option>`).join('')}</select><span>at the top</span></div><div class="swatches" role="group" aria-label="${esc('Colour for '+p.name)}">${PAL.map(([n,c],i)=>`<button type="button" class="sw" style="background:${c}" data-a="col" data-p="${esc(p.id)}" data-c="${i}" aria-pressed="${colIdx(p.id)===i}" aria-label="${esc(n)}"></button>`).join('')}</div></div>`).join(''):'<p class="empty">No one yet. Add yourself first.</p>'}
 
 /* ---------- confirm and toast ---------- */
-function ask(msg,yes,kind){return new Promise(res=>{const c=$('#cf');$('#cfm').textContent=msg;$('#cfy').textContent=yes;$('#cfy').className='btn '+(kind||'del');c.hidden=false;$('#cfn').focus();const done=v=>{c.hidden=true;$('#cfy').onclick=$('#cfn').onclick=null;res(v)};$('#cfy').onclick=()=>done(true);$('#cfn').onclick=()=>done(false)})}
+function ask(msg,yes,kind){return new Promise(res0=>{const c=$('#cf');lockScroll();const res=v=>{unlockScroll();res0(v)};$('#cfm').textContent=msg;$('#cfy').textContent=yes;$('#cfy').className='btn '+(kind||'del');c.hidden=false;$('#cfn').focus();const done=v=>{c.hidden=true;$('#cfy').onclick=$('#cfn').onclick=null;res(v)};$('#cfy').onclick=()=>done(true);$('#cfn').onclick=()=>done(false)})}
 let tt;
 function toast(msg,act,fn){const t=$('#toast');t.textContent='';const s=document.createElement('span');s.textContent=msg;t.append(s);if(act){const b=document.createElement('button');b.type='button';b.textContent=act;b.onclick=()=>{t.hidden=true;fn()};t.append(b)}t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{t.hidden=true},act?6000:2600)}
 
