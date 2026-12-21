@@ -387,8 +387,8 @@ function bigOf(e,m){if(isBody(m))return `<span class="big">${esc(String(e.r||0))
 const chgTxt=pr=>pr.assist?(pr.change<0?fmtW(-pr.change)+' '+pr.u+' less help':pr.change>0?fmtW(pr.change)+' '+pr.u+' more help':'0 '+pr.u):(pr.change>0?'+':'')+fmtW(pr.change)+' '+pr.u;
 const locTxt=(m,grouped)=>(grouped?[m.area]:[m.floor&&floorName(m.floor),m.area]).filter(Boolean).join(' · ')||(grouped?'':'No location yet');
 const photoUrl=p=>!p?'':(typeof p.url==='string'&&(p.url.startsWith('/_blob/')||p.url.startsWith('https://')||p.url.startsWith('data:image/'))?p.url:'/_blob/'+encodeURIComponent(p.id));
-const PS=[['photo','Start position'],['pmid','Mid position'],['pend','End position']];
-const thumbOf=m=>m&&(m.photo||m.pmid||m.pend)||null;
+const PS=[['photo','Start position'],['pmid','Mid position'],['pend','End position'],['pins','Instructions']];
+const thumbOf=m=>m&&(m.photo||m.pmid||m.pend||m.pins)||null;
 const pad=n=>String(n).padStart(2,'0');
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const daysAgo=t=>{const n=new Date(),d=new Date(t);return Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/864e5)};
@@ -687,7 +687,7 @@ function openEdit(id){
   ${m?'':`<div class="f"><span>Current weights (optional)</span>${ps.length?ps.map(p=>`<label class="pw"><span>${esc(p.name)}</span><input type="number" inputmode="decimal" step="any" min="0" placeholder="Weight" data-pw="${esc(p.id)}" aria-label="${esc(p.name+' weight')}"></label>`).join(''):'<p class="empty">Add people first and you can fill in their weights here too.</p>'}</div>`}
   <div class="f"><span>Workouts</span>${ws.length?`<div class="checks">${ws.map(w=>`<label class="ck"><input type="checkbox" data-wk="${esc(w.id)}"${inW(w)?' checked':''}><span>${esc(w.name)}</span></label>`).join('')}</div>`:'<p class="empty">No workouts yet. Make one with + Workout at the bottom of the list.</p>'}</div>
   <label class="f"><span>Notes</span><textarea id="eno" rows="2" placeholder="Seat on 4, back pad on 2">${esc(m&&m.notes)}</textarea></label>
-  <div class="f"><span>Photos</span><p id="pnone" class="empty" hidden></p><div id="pslots">${PS.map(([k,l])=>`<div class="pslot"><span class="plab">${esc(l)}${k==='photo'?'':' (if needed)'}</span><div class="hero small" data-pv="${k}" hidden></div><div class="row"><label class="btn" for="pf-${k}"><span data-pick="${k}">Add photo</span></label><input class="vh" type="file" id="pf-${k}" data-pf="${k}" accept="image/*"><button type="button" class="btn" data-a="rmphoto" data-slot="${k}">Remove</button></div></div>`).join('')}</div></div>
+  <div class="f"><span>Photos</span><p id="pnone" class="empty" hidden></p><div id="pslots">${PS.map(([k,l])=>`<div class="pslot"><span class="plab">${esc(l)}${k==='photo'?'':k==='pins'?' (if the machine has a picture of how to use it)':' (if needed)'}</span><div class="hero small" data-pv="${k}" hidden></div><div class="row"><label class="btn" for="pf-${k}"><span data-pick="${k}">Add photo</span></label><input class="vh" type="file" id="pf-${k}" data-pf="${k}" accept="image/*"><button type="button" class="btn" data-a="rmphoto" data-slot="${k}">Remove</button></div></div>`).join('')}</div></div>
   <div class="row">${m?'<button type="button" class="btn del" data-a="delm">Delete</button>':''}<span class="grow"></span><button type="button" class="btn" data-a="${m?'back':'close'}">Cancel</button><button class="btn pri" id="esave">Save</button></div>
   </form>`);
   $('#ef').onsubmit=ev=>{ev.preventDefault();saveMachine()};
