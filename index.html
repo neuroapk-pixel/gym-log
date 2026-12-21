@@ -69,6 +69,15 @@ main{padding:4px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-i
 .card{display:grid;grid-template-columns:68px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:9px 12px 9px 9px;margin:8px 0}
 .thumb{width:68px;height:68px;border-radius:10px;background:var(--soft);overflow:hidden;display:grid;place-items:center;color:var(--mute)}
 .thumb img,.hero img{width:100%;height:100%;object-fit:cover;display:block}
+.hero img{object-fit:contain}
+.hero[data-a=ph]{position:relative;cursor:zoom-in}
+.hero .zm{position:absolute;right:8px;top:8px;width:36px;height:36px;border-radius:18px;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center;pointer-events:none}
+.phv{position:fixed;inset:0;z-index:40;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(64px + env(safe-area-inset-top)) 8px calc(96px + env(safe-area-inset-bottom))}
+.phv img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.phv .x{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;width:52px;height:52px;border-radius:26px;background:rgba(255,255,255,.2);color:#fff;font-size:28px}
+.phv .cap{position:absolute;top:calc(24px + env(safe-area-inset-top));left:16px;right:76px;color:#fff;font-weight:700;font-size:18px;margin:0}
+.phv .pn{position:absolute;left:12px;right:12px;bottom:calc(20px + env(safe-area-inset-bottom));display:flex;gap:12px}
+.phv .pn button{flex:1;min-height:56px;border-radius:14px;border:0;background:rgba(255,255,255,.2);color:#fff;font-size:18px;font-weight:700}
 .card b{display:block;font-weight:600;font-size:18px;line-height:1.2}
 .loc{display:block;color:var(--mute);font-size:14px;line-height:1.3;margin-top:2px}
 .last{text-align:right}
@@ -531,7 +540,7 @@ function renderHistory(){
   for(const l of Object.values(S.logs)){if(!l||!Array.isArray(l.h)||(histP!=='*'&&l.p!==histP))continue;const m=S.machines[l.m];if(!m)continue;for(const e of l.h)rows.push({e,m,mid:l.m,pid:l.p,p:S.people[l.p]})}
   rows.sort((a,b)=>b.e.t-a.e.t);
   let prog='';
-  if(histP!=='*'&&S.people[histP]){const items=machines().map(m=>({m,pr:progressOf(histP,m.id)})).filter(x=>x.pr);if(items.length)prog=`<h2 class="fl">${esc(S.people[histP].name)}'s progress</h2><div class="plist">${items.map(({m,pr})=>`<button class="hit" data-hm="${esc(m.id)}" data-hpid="${esc(histP)}"><span><b>${esc(m.name)}</b><small>${esc('Best '+fmtW(pr.best.w)+' '+pr.u+' · '+pr.pts.length+(pr.pts.length===1?' session':' sessions'))}</small></span><span><strong class="${pr.better?'up':''}">${esc(chgTxt(pr))}</strong><span class="pt">${esc('since '+fmtDate(pr.first.t))}</span></span></button>`).join('')}</div>`}
+  if(histP!=='*'&&S.people[histP]){const items=machines().map(m=>({m,pr:progressOf(histP,m.id)})).filter(x=>x.pr);if(items.length)prog=`<h2 class="fl">${esc(S.people[histP].name)}'s progress</h2><div class="plist">${items.map(({m,pr})=>`<button class="hit" data-hm="${esc(m.id)}" data-hpid="${esc(histP)}"><span><b>${esc(m.name)}</b><small>${esc(pr.pts.length<2?'Done once so far':'Best '+fmtW(pr.best.w)+' '+pr.u+' · '+pr.pts.length+' sessions')}</small></span><span>${pr.pts.length<2?`<strong>${esc(fmtW(pr.last.w)+' '+pr.u)}</strong><span class="pt">${esc('on '+fmtDate(pr.last.t))}</span>`:`<strong class="${pr.better?'up':''}">${esc(chgTxt(pr))}</strong><span class="pt">${esc('since '+fmtDate(pr.first.t))}</span>`}</span></button>`).join('')}</div>`}
   if(!rows.length){el.innerHTML=chips+'<p class="empty">Nothing written down yet. On the Machines tab, tap a machine to add a weight.</p>'+(Object.keys(S.machines).length?bk:imp);return}
   const sess=[],byKey=new Map();
   for(const r of rows.slice(0,500)){const k=dayKey(r.e.t)+'|'+r.pid+'|'+r.mid;let g=byKey.get(k);if(!g){g={...r,k:dayKey(r.e.t),parts:[]};byKey.set(k,g);sess.push(g)}g.parts.push(r.e)}
@@ -554,13 +563,22 @@ function closeSheet(fromBack){if(sheetMode&&!fromBack)hback();ed=null;sheetMode=
 const head=t=>`<div class="shead"><h2>${esc(t)}</h2><button class="x" type="button" data-a="close" aria-label="Close">×</button></div>`;
 
 function galHtml(m){const ps=PS.filter(([k])=>m[k]);if(!ps.length)return '';
-  if(ps.length===1&&ps[0][0]==='photo')return `<div class="hero"><img src="${esc(photoUrl(m.photo))}" alt="${esc('Photo of '+m.name)}"></div>`;
-  return `<div class="gal" data-gal><div class="galtrack">${ps.map(([k,l])=>`<figure class="hero gslide"><img src="${esc(photoUrl(m[k]))}" alt="${esc(l+', '+m.name)}"><figcaption>${esc(l)}</figcaption></figure>`).join('')}</div>${ps.length>1?`<div class="gdots">${ps.map(([k,l],i)=>`<button type="button" data-gi="${i}" aria-label="${esc('Show '+l)}" aria-pressed="${i===0}"></button>`).join('')}</div>`:''}</div>`}
+  if(ps.length===1&&ps[0][0]==='photo')return `<div class="hero" data-a="ph" data-i="0" role="button" aria-label="Show the photo bigger"><img src="${esc(photoUrl(m.photo))}" alt="${esc('Photo of '+m.name)}"><span class="zm" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></svg></span></div>`;
+  return `<div class="gal" data-gal><div class="galtrack">${ps.map(([k,l],i)=>`<figure class="hero gslide" data-a="ph" data-i="${i}" role="button" aria-label="${esc('Show '+l+' bigger')}"><img src="${esc(photoUrl(m[k]))}" alt="${esc(l+', '+m.name)}"><figcaption>${esc(l)}</figcaption><span class="zm" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></svg></span></figure>`).join('')}</div>${ps.length>1?`<div class="gdots">${ps.map(([k,l],i)=>`<button type="button" data-gi="${i}" aria-label="${esc('Show '+l)}" aria-pressed="${i===0}"></button>`).join('')}</div>`:''}</div>`}
 function wireGal(){const g=$('[data-gal]');if(!g)return;const tr=g.querySelector('.galtrack'),ds=[...g.querySelectorAll('[data-gi]')],n=tr.children.length;
   const go=i=>tr.scrollTo({left:i*tr.clientWidth,behavior:'smooth'});
   ds.forEach(d=>d.onclick=()=>go(+d.dataset.gi));
-  tr.onclick=()=>{if(n<2)return;const i=Math.round(tr.scrollLeft/Math.max(1,tr.clientWidth));go((i+1)%n)};
   tr.onscroll=()=>{const i=Math.round(tr.scrollLeft/Math.max(1,tr.clientWidth));ds.forEach((d,j)=>d.setAttribute('aria-pressed',String(i===j)))}}
+let phI=-1;
+const phList=()=>{const m=S.machines[openId];return m?PS.filter(([k])=>m[k]).map(([k,l])=>({url:photoUrl(m[k]),l:PS.length&&!(PS.filter(([k])=>m[k]).length===1&&k==='photo')?l:''})):[]};
+const phOpen=()=>phI>=0;
+function showPhoto(){const L=phList(),v=$('#phv');if(!v||!L.length){closePhoto();return}phI=(phI+L.length)%L.length;const p=L[phI];
+  v.querySelector('img').src=p.url;v.querySelector('img').alt=p.l||'Photo';v.querySelector('.cap').textContent=p.l+(L.length>1?' ('+(phI+1)+' of '+L.length+')':'');v.querySelector('.pn').hidden=L.length<2}
+function openPhoto(i){let v=$('#phv');if(!v){v=document.createElement('div');v.id='phv';v.className='phv';v.setAttribute('role','dialog');v.setAttribute('aria-modal','true');
+    v.innerHTML='<p class="cap"></p><button class="x" type="button" data-pv="x" aria-label="Close photo">×</button><img alt=""><div class="pn"><button type="button" data-pv="-1">Previous</button><button type="button" data-pv="1">Next</button></div>';
+    v.addEventListener('click',e=>{const b=e.target.closest('[data-pv]');if(b&&b.dataset.pv!=='x'){phI+=+b.dataset.pv;showPhoto();return}if(e.target.tagName!=='IMG'||b)closePhoto()});document.body.appendChild(v)}
+  if(!phOpen()&&typeof hpush==='function')hpush();phI=i;v.hidden=false;showPhoto()}
+function closePhoto(fromBack){const v=$('#phv');if(!phOpen())return;phI=-1;if(v){v.hidden=true;v.querySelector('img').removeAttribute('src')}if(!fromBack&&typeof hback==='function')hback()}
 function openDetail(id){
   const m=S.machines[id];if(!m)return;openId=id;ed=null;const ps=people();
   const inW=workouts().filter(w=>itemsOf(w).includes(id)).map(w=>w.name);
@@ -608,7 +626,7 @@ function detailParts(){
   const p=cur&&S.people[cur],h=p?hist(cur,openId):[];
   $('#hHead').textContent=p?p.name+"'s history":'History';
   const pr=p?progressOf(cur,openId):null;$('#gHead').textContent=(p?p.name+"'s progress":'Progress')+(isAssist(m)?' (less help is better)':'');
-  $('#dProg').innerHTML=pr?`<div class="prog"><div><span>Best so far</span><b>${esc(fmtW(pr.best.w)+' '+pr.u)}</b><span>${esc((pr.best.r?pr.best.r+' reps · ':'')+fmtDate(pr.best.t))}</span></div><div><span>Since ${esc(fmtDate(pr.first.t))}</span><b class="${pr.better?'up':''}">${esc(chgTxt(pr))}</b><span>${esc(fmtW(pr.first.w)+' to '+fmtW(pr.last.w))}</span></div><div><span>Sessions</span><b>${pr.pts.length}</b><span>${esc(pr.cardio?(pr.u==='km'?'Km':'Minutes')+' per session':pr.body?'Most reps in a set':'Range '+planOf(cur).lo+' to '+planOf(cur).hi+' reps')}</span></div></div>${pr.pts.length>1?chartSvg(pr,pr.u,shade(colOf(cur),.6)):'<p class="empty">The graph appears after two sessions.</p>'}`:'<p class="empty">Nothing written down yet.</p>';
+  $('#dProg').innerHTML=pr?`<div class="prog"><div><span>Best so far</span><b>${esc(fmtW(pr.best.w)+' '+pr.u)}</b><span>${esc((pr.best.r?pr.best.r+' reps · ':'')+fmtDate(pr.best.t))}</span></div>${pr.pts.length<2?'<div><span>Change</span><b>None yet</b><span>Shows after a second session</span></div>':`<div><span>Since ${esc(fmtDate(pr.first.t))}</span><b class="${pr.better?'up':''}">${esc(chgTxt(pr))}</b><span>${esc(fmtW(pr.first.w)+' to '+fmtW(pr.last.w))}</span></div>`}<div><span>Sessions</span><b>${pr.pts.length}</b><span>${esc(pr.cardio?(pr.u==='km'?'Km':'Minutes')+' per session':pr.body?'Most reps in a set':'Range '+planOf(cur).lo+' to '+planOf(cur).hi+' reps')}</span></div></div>${pr.pts.length>1?chartSvg(pr,pr.u,shade(colOf(cur),.6)):'<p class="empty">The graph appears after two sessions.</p>'}`:'<p class="empty">Nothing written down yet.</p>';
   const n30=new Set(h.filter(e=>daysAgo(e.t)<30).map(e=>dayKey(e.t))).size;
   $('#dStat').textContent=h.length?'Last done '+whenLong(h[0].t)+' · '+n30+(n30===1?' day':' days')+' in the last 30':'';
   const days=[];for(let i=0;i<h.length;i++){const k=dayKey(h[i].t);let g=days[days.length-1];if(!g||g.k!==k){g={k,t:h[i].t,rows:[]};days.push(g)}g.rows.push(i)}
@@ -848,6 +866,7 @@ $('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(
 window.addEventListener('popstate',()=>{
   if(skipPop){skipPop--;return}
   hs=Math.max(0,hs-1);
+  if(typeof phOpen==='function'&&phOpen()){closePhoto(true);return}
   if(!$('#cf').hidden){$('#cfn').click();if(sheetMode)hpush();return}
   if(sheetMode){closeSheet(true);return}
   if(view==='history'){view='machines';render();window.scrollTo(0,0)}
@@ -885,7 +904,7 @@ $('#pendb').addEventListener('click',()=>{retryAll();toast('Trying again')});
 window.addEventListener('online',retryAll);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)retryAll()});
 $('#scrim').addEventListener('click',e=>{if(e.target.id==='scrim')closeSheet()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#cf').hidden&&sheetMode)closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&phOpen()){closePhoto();return}if(e.key==='Escape'&&$('#cf').hidden&&sheetMode)closeSheet()});
 $('#sheet').addEventListener('change',e=>{
   if(e.target.id==='lp'){setCur(e.target.value);ed=null;fillLogger();render()}
   else if(e.target.id==='lnote'){if(!cur||!S.people[cur]||!S.machines[openId])return;const v=e.target.value.trim().slice(0,120);if(v===noteOf(cur,openId))return;putLog(cur,openId,hist(cur,openId),v);toast(v?'Seat and settings saved for '+S.people[cur].name:'Seat and settings cleared')}
@@ -901,6 +920,7 @@ $('#sheet').addEventListener('click',async e=>{
   else if(a==='save')saveLog();
   else if(a==='rminus'||a==='rplus'||a==='sminus'||a==='splus'){const i=$(a[0]==='r'?'#lr':'#ls');if(!i)return;let v=parseInt(i.value,10);if(!isFinite(v))v=0;v=a.endsWith('plus')?Math.min(999,v+1):Math.max(1,v-1);i.value=v}
   else if(a==='minus'||a==='plus'){const m=S.machines[openId],st=stepOf(m),i=$('#lw');let v=parseFloat(i.value);if(!isFinite(v))v=0;v=a==='plus'?v+st:Math.max(0,v-st);i.value=fmtW(v)}
+  else if(a==='ph')openPhoto(+b.dataset.i||0);
   else if(a==='usenext'){const i=$('#lw');if(i){i.value=fmtW(parseFloat(b.dataset.w));if(b.dataset.r)$('#lr').value=b.dataset.r;b.disabled=true;b.textContent='Filled in'}}
   else if(a==='col'){const p=S.people[b.dataset.p],c=+b.dataset.c;if(!p||!(c>=0&&c<PAL.length))return;put('people',b.dataset.p,{...p,c});drawPeople()}
   else if(a==='pick'){setCur(b.dataset.p);ed=null;const s=$('#lp');if(s)s.value=cur;fillLogger();render()}
