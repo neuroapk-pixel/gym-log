@@ -146,8 +146,18 @@ header,main{overflow-x:clip}
 .step button{height:64px;border-radius:14px;border:0;touch-action:manipulation;background:var(--ov2,rgba(255,255,255,.18));color:inherit;font-size:32px;font-weight:600;line-height:1}
 .step input{width:100%;height:64px;text-align:center;font:700 42px 'Barlow Condensed',sans-serif;border-radius:14px;border:0;background:#fff;color:#111}
 .step input::placeholder{color:#9aa0ab;font-size:26px}
-.cnt{display:block;font-size:14px;font-weight:600;margin-top:10px}
-.cnt .step{margin-top:3px;grid-template-columns:72px minmax(0,1fr) 72px}
+.cnt{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:8px;font-size:15px;font-weight:700;margin-top:10px}
+.cnt .step{grid-template-columns:64px minmax(0,1fr) 64px}
+.drow{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:8px;font-size:15px;font-weight:700;margin-top:10px}
+.drow input{display:block;width:100%;min-width:0;height:48px;border-radius:12px;border:0;padding:0 12px;font-size:18px;font-weight:600;background:#fff;color:#111}
+.lhr{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.lhr .lh{margin:0;flex:none}
+.lhr select{flex:1;min-width:0;min-height:48px;border-radius:12px;border:0;padding:0 10px;background:var(--ov,rgba(255,255,255,.16));color:inherit;font-size:19px;font-weight:700}
+.lhr option{color:#111}
+.seattop{display:block;width:100%;text-align:left;border:0;border-radius:12px;background:var(--ov,rgba(0,0,0,.22));color:inherit;font-size:15px;font-weight:600;padding:8px 12px;margin:0 0 10px;min-height:44px}
+.seatlink{display:block;margin:10px auto 0;min-height:44px;padding:0 16px;border:0;background:none;color:inherit;font-size:15px;font-weight:700;text-decoration:underline}
+#seatbox .seat{margin:10px 0 0}
+.log .hint{color:inherit;opacity:.8;margin:8px 0 0}
 .cnt .step button,.cnt .step input{height:56px}
 .cnt .step input{font-size:34px}
 .donebig{display:block;width:100%;min-height:58px;margin:26px 0 4px;border:0;border-radius:14px;background:var(--pc,var(--blue));color:var(--pct,#fff);font-weight:800;font-size:19px}
@@ -585,22 +595,27 @@ function openDetail(id){
   openSheet('detail',head(m.name)+
   galHtml(m)+
   `<p class="where">${esc(locTxt(m,false))}</p>${isAssist(m)?'<p class="stat">Assisted machine: less weight means progress</p>':''}${isCardio(m)?'<p class="stat">Cardio: minutes, distance and level</p>':''}${isBody(m)?'<p class="stat">Bodyweight: reps and sets only</p>':''}${inW.length?`<p class="stat">${esc('Part of '+inW.join(', '))}</p>`:''}${m.notes?`<p class="notes">${esc(m.notes)}</p>`:''}
-  <div class="log"><div class="lh">${isCardio(m)?'Add a session':isBody(m)?'Add reps':'Add a weight'}</div>${ps.length?`<label class="for">For <select id="lp">${ps.map(p=>`<option value="${esc(p.id)}"${p.id===cur?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
-  <label class="seat"><span id="snl">Seat and settings</span><input id="lnote" maxlength="120" autocomplete="off" placeholder="For example seat 4, back pad 2"></label>
+  <div class="log"><div class="lhr"><span class="lh">${isCardio(m)?'Add a session':isBody(m)?'Add reps':'Add a weight'}${ps.length?' for':''}</span>${ps.length?`<select id="lp" aria-label="Who this is for">${ps.map(p=>`<option value="${esc(p.id)}"${p.id===cur?' selected':''}>${esc(p.name)}</option>`).join('')}</select>`:''}</div>${ps.length?`<button type="button" class="seattop" id="seattop" data-a="seat" hidden></button>
 ${isCardio(m)?`  <div class="unit" id="lu"></div><div id="lnext"></div>
   <div class="rs rs3"><label>Minutes<input id="lmin" type="number" inputmode="decimal" min="0" step="any"></label><label>Km<input id="lkm" type="number" inputmode="decimal" min="0" step="any"></label><label>Level<input id="llv" type="number" inputmode="decimal" min="0" step="any"></label><label class="wide">Date<input id="ld" type="date"></label></div>
 `:`${isBody(m)?'':`  <div class="step"><button type="button" data-a="minus" aria-label="Less weight">−</button><input id="lw" type="number" inputmode="decimal" step="any" min="0" placeholder="Weight" aria-label="Weight"><button type="button" data-a="plus" aria-label="More weight">+</button></div>
 `}  <div class="unit" id="lu"></div><div id="lnext"></div>
-  <div class="cnt">Reps<div class="step"><button type="button" data-a="rminus" aria-label="Fewer reps">−</button><input id="lr" type="number" inputmode="numeric" min="0" aria-label="Reps"><button type="button" data-a="rplus" aria-label="More reps">+</button></div></div>
-  <div class="cnt">Sets<div class="step"><button type="button" data-a="sminus" aria-label="Fewer sets">−</button><input id="ls" type="number" inputmode="numeric" min="0" aria-label="Sets"><button type="button" data-a="splus" aria-label="More sets">+</button></div></div>
-  <div class="rs"><label class="wide">Date<input id="ld" type="date"></label></div>
-`}  <button class="save" type="button" data-a="save">Save weight</button><p class="hint">You can save after each set. The same weight and reps add up as extra sets, and Sets goes back to 1 after each save.</p>`:`<p>Add the people you train with first, then you can write down their weights here.</p><button class="save" type="button" data-a="people">Add people</button>`}</div>
+  <div class="cnt"><span>Reps</span><div class="step"><button type="button" data-a="rminus" aria-label="Fewer reps">−</button><input id="lr" type="number" inputmode="numeric" min="0" aria-label="Reps"><button type="button" data-a="rplus" aria-label="More reps">+</button></div></div>
+  <div class="cnt"><span>Sets</span><div class="step"><button type="button" data-a="sminus" aria-label="Fewer sets">−</button><input id="ls" type="number" inputmode="numeric" min="0" aria-label="Sets"><button type="button" data-a="splus" aria-label="More sets">+</button></div></div>
+  <label class="drow"><span>Date</span><input id="ld" type="date"></label>
+`}  <button class="save" type="button" data-a="save">Save weight</button><button type="button" class="seatlink" id="seatlink" data-a="seat">+ Add seat and settings</button><div id="seatbox" hidden><label class="seat"><span id="snl">Seat and settings</span><input id="lnote" maxlength="120" autocomplete="off" placeholder="For example seat 4, back pad 2"></label></div><p class="hint">You can save after each set. The same weight and reps add up as extra sets, and Sets goes back to 1 after each save.</p>`:`<p>Add the people you train with first, then you can write down their weights here.</p><button class="save" type="button" data-a="people">Add people</button>`}</div>
   <h3 class="sub">Everyone at this machine</h3><div id="dEvery"></div>
   <h3 class="sub" id="gHead">Progress</h3><div id="dProg"></div><h3 class="sub" id="hHead">History</h3><p class="stat" id="dStat"></p><div id="dHist"></div>
   <button class="donebig" type="button" data-a="close">Done</button>
   <div class="row minor"><button class="btn" type="button" data-a="edit">Edit machine</button></div>`);
   fillLogger();detailParts();wireGal();
 }
+function seatUI(reset){const t=$('#seattop'),l=$('#seatlink'),box=$('#seatbox');if(!t||!l||!box)return;
+  const p=cur&&S.people[cur],n=p?noteOf(cur,openId):'';
+  if(reset){box.hidden=true;l.hidden=false}
+  t.hidden=!n||!box.hidden;t.textContent=n?'Seat and settings: '+n:'';
+  l.textContent=n?'Change seat and settings':'+ Add seat and settings'}
+function openSeat(){const box=$('#seatbox');if(!box)return;box.hidden=false;$('#seatlink').hidden=true;$('#seattop').hidden=true;const i=$('#lnote');if(i)i.focus()}
 function fillLogger(keep){
   const m=S.machines[openId];if(!m||!$('#ld'))return;const e=cur&&lastOf(cur,openId),c=isCardio(m);
   const pn=cur&&S.people[cur]?plan(cur,openId):null;
@@ -610,7 +625,7 @@ function fillLogger(keep){
     const today=dayKey(Date.now());$('#ld').value=today;$('#ld').max=today}
   const lt=e?'last time '+when(e.t).toLowerCase():'first time';
   $('#lu').textContent=c||isBody(m)?lt.charAt(0).toUpperCase()+lt.slice(1):unitOf(m)+' · '+lt;
-  const p=cur&&S.people[cur];$('#snl').textContent=p?'Seat and settings for '+p.name:'Seat and settings';$('#lnote').value=p?noteOf(cur,openId):'';
+  const p=cur&&S.people[cur];$('#snl').textContent=p?'Seat and settings for '+p.name:'Seat and settings';$('#lnote').value=p?noteOf(cur,openId):'';seatUI(true);
   const sb=$('[data-a="save"]');if(sb)sb.textContent=p?'Save for '+p.name:c?'Save session':isBody(m)?'Save reps':'Save weight';
   const ln=$('#lnext');
   ln.innerHTML=pn&&pn.msg?`<div class="nexth"><span>${esc(pn.msg)}</span>${pn.up?`<button type="button" data-a="usenext" data-w="${esc(String(pn.up.w))}" data-r="${esc(String(pn.up.r))}">Use ${esc(fmtW(pn.up.w)+' × '+pn.up.r)}</button>`:''}</div>`:'';
@@ -682,7 +697,7 @@ function openEdit(id){
   <label class="f"><span>Floor</span><input id="efl" list="fls" autocomplete="off" placeholder="Ground floor" value="${esc(m&&m.floor)}"><datalist id="fls">${fl.map(f=>`<option value="${esc(f)}">`).join('')}</datalist></label>
   <label class="f"><span>Where on the floor</span><input id="ea" autocomplete="off" placeholder="Back left, by the windows" value="${esc(m&&m.area)}"></label>
   <label class="f"><span>Measured in</span><select id="eu">${[['kg','Kilograms (kg)'],['lb','Pounds (lb)'],['level','Pin or level number'],['body','Bodyweight (reps and sets only)'],['cardio','Cardio (minutes and distance)']].map(([k,v])=>`<option value="${k}"${((m&&m.unit)||'kg')===k?' selected':''}>${v}</option>`).join('')}</select></label>
-  <label class="f" id="estf"><span>The + and − buttons change the weight by</span><select id="est"><option value="">Usual amount</option>${[0.5,1,1.25,2,2.5,4,5,10].map(v=>`<option value="${v}"${m&&m.step===v?' selected':''}>${v}</option>`).join('')}</select></label>
+  <label class="f" id="estf"><span>The + and − buttons change the weight by</span><input id="est" type="number" inputmode="decimal" step="any" min="0" value="${m&&m.step>0?esc(String(m.step)):''}"></label>
   <div class="f"><label class="ck"><input type="checkbox" id="eas"${m&&m.assist?' checked':''}><span><b>Assisted machine</b><small>A seat or pad helps you, like assisted dips or pull ups, so less weight means progress</small></span></label></div>
   ${m?'':`<div class="f"><span>Current weights (optional)</span>${ps.length?ps.map(p=>`<label class="pw"><span>${esc(p.name)}</span><input type="number" inputmode="decimal" step="any" min="0" placeholder="Weight" data-pw="${esc(p.id)}" aria-label="${esc(p.name+' weight')}"></label>`).join(''):'<p class="empty">Add people first and you can fill in their weights here too.</p>'}</div>`}
   <div class="f"><span>Workouts</span>${ws.length?`<div class="checks">${ws.map(w=>`<label class="ck"><input type="checkbox" data-wk="${esc(w.id)}"${inW(w)?' checked':''}><span>${esc(w.name)}</span></label>`).join('')}</div>`:'<p class="empty">No workouts yet. Make one with + Workout at the bottom of the list.</p>'}</div>
@@ -691,7 +706,7 @@ function openEdit(id){
   <div class="row">${m?'<button type="button" class="btn del" data-a="delm">Delete</button>':''}<span class="grow"></span><button type="button" class="btn" data-a="${m?'back':'close'}">Cancel</button><button class="btn pri" id="esave">Save</button></div>
   </form>`);
   $('#ef').onsubmit=ev=>{ev.preventDefault();saveMachine()};
-  const syncU=()=>{const u=$('#eu').value,nw=u==='cardio'||u==='body';const a=$('#eas');if(a)a.closest('.f').style.display=nw?'none':'';const pw=$('[data-pw]');if(pw)pw.closest('.f').style.display=nw?'none':'';$('#estf').style.display=nw?'none':'';const o=$('#est').options[0];if(o)o.textContent='Usual amount ('+(STEP[u]||2.5)+')'};$('#eu').onchange=syncU;syncU();
+  const syncU=()=>{const u=$('#eu').value,nw=u==='cardio'||u==='body';const a=$('#eas');if(a)a.closest('.f').style.display=nw?'none':'';const pw=$('[data-pw]');if(pw)pw.closest('.f').style.display=nw?'none':'';$('#estf').style.display=nw?'none':'';$('#est').placeholder='Leave empty for the usual '+(STEP[u]||2.5)};$('#eu').onchange=syncU;syncU();
   for(const inp of $$('[data-pf]'))inp.onchange=async ev=>{const k=inp.dataset.pf,f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f)return;
     const blob=await shrink(f);if(!blob){toast("That photo couldn't be read. Try another one.");return}
     if(!pending)pending={};const p=pending[k];if(p&&p.url)URL.revokeObjectURL(p.url);pending[k]={blob,url:URL.createObjectURL(blob)};drawPreview()};
@@ -730,7 +745,7 @@ async function shrink(file){
 async function saveMachine(){
   const name=$('#en').value.trim();if(!name){toast('Give the machine a name.');$('#en').focus();return}
   const id=openId||uid(),old=S.machines[id];
-  const m={name,floor:$('#efl').value.trim(),area:$('#ea').value.trim(),unit:$('#eu').value,notes:$('#eno').value.trim(),o:old&&old.o||Date.now()};if(old&&typeof old.ord==='number')m.ord=old.ord;if($('#eas').checked&&m.unit!=='cardio'&&m.unit!=='body')m.assist=true;{const sv=parseFloat($('#est').value);if(sv>0&&m.unit!=='cardio'&&m.unit!=='body')m.step=sv}
+  const m={name,floor:$('#efl').value.trim(),area:$('#ea').value.trim(),unit:$('#eu').value,notes:$('#eno').value.trim(),o:old&&old.o||Date.now()};if(old&&typeof old.ord==='number')m.ord=old.ord;if($('#eas').checked&&m.unit!=='cardio'&&m.unit!=='body')m.assist=true;{const sv=parseFloat($('#est').value);if(sv>0&&sv<=500&&m.unit!=='cardio'&&m.unit!=='body')m.step=Math.round(sv*100)/100}
   const ph={},drops=[];for(const [k] of PS)ph[k]=old&&old[k]||null;
   for(const [k] of PS)if(pending&&pending[k]==='remove'){if(ph[k])drops.push(ph[k]);ph[k]=null}
   const ups=PS.filter(([k])=>pending&&pending[k]&&pending[k]!=='remove');
@@ -907,7 +922,7 @@ $('#scrim').addEventListener('click',e=>{if(e.target.id==='scrim')closeSheet()})
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&phOpen()){closePhoto();return}if(e.key==='Escape'&&$('#cf').hidden&&sheetMode)closeSheet()});
 $('#sheet').addEventListener('change',e=>{
   if(e.target.id==='lp'){setCur(e.target.value);ed=null;fillLogger();render()}
-  else if(e.target.id==='lnote'){if(!cur||!S.people[cur]||!S.machines[openId])return;const v=e.target.value.trim().slice(0,120);if(v===noteOf(cur,openId))return;putLog(cur,openId,hist(cur,openId),v);toast(v?'Seat and settings saved for '+S.people[cur].name:'Seat and settings cleared')}
+  else if(e.target.id==='lnote'){if(!cur||!S.people[cur]||!S.machines[openId])return;const v=e.target.value.trim().slice(0,120);if(v===noteOf(cur,openId))return;putLog(cur,openId,hist(cur,openId),v);seatUI();toast(v?'Seat and settings saved for '+S.people[cur].name:'Seat and settings cleared')}
   else if(e.target.dataset.lo||e.target.dataset.hi||e.target.dataset.need){const id=e.target.dataset.lo||e.target.dataset.hi||e.target.dataset.need,p=S.people[id];if(!p)return;const cp=planOf(id);let lo=cp.lo,hi=cp.hi,need=cp.need;if(e.target.dataset.lo)lo=clampInt(e.target.value,1,50,lo);if(e.target.dataset.hi)hi=clampInt(e.target.value,1,50,hi);if(e.target.dataset.need)need=clampInt(e.target.value,1,4,need);if(hi<lo)[lo,hi]=[hi,lo];put('people',id,{...p,lo,hi,need});drawPeople();toast(`${p.name}: ${lo} to ${hi} reps`)}
   else if(e.target.dataset.rn){const id=e.target.dataset.rn,v=e.target.value.trim(),p=S.people[id];if(p&&v&&v!==p.name)put('people',id,{...p,name:v});else if(p&&!v)e.target.value=p.name}
 });
@@ -920,6 +935,7 @@ $('#sheet').addEventListener('click',async e=>{
   else if(a==='save')saveLog();
   else if(a==='rminus'||a==='rplus'||a==='sminus'||a==='splus'){const i=$(a[0]==='r'?'#lr':'#ls');if(!i)return;let v=parseInt(i.value,10);if(!isFinite(v))v=0;v=a.endsWith('plus')?Math.min(999,v+1):Math.max(1,v-1);i.value=v}
   else if(a==='minus'||a==='plus'){const m=S.machines[openId],st=stepOf(m),i=$('#lw');let v=parseFloat(i.value);if(!isFinite(v))v=0;v=a==='plus'?v+st:Math.max(0,v-st);i.value=fmtW(v)}
+  else if(a==='seat')openSeat();
   else if(a==='ph')openPhoto(+b.dataset.i||0);
   else if(a==='usenext'){const i=$('#lw');if(i){i.value=fmtW(parseFloat(b.dataset.w));if(b.dataset.r)$('#lr').value=b.dataset.r;b.disabled=true;b.textContent='Filled in'}}
   else if(a==='col'){const p=S.people[b.dataset.p],c=+b.dataset.c;if(!p||!(c>=0&&c<PAL.length))return;put('people',b.dataset.p,{...p,c});drawPeople()}
