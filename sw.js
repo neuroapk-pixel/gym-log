@@ -1,5 +1,5 @@
 // Keeps the Gym log working with weak or no signal at the gym.
-const CACHE = 'gymlog-f3826bca17';
+const CACHE = 'gymlog-c8a19d97a7';
 const FILES = [
   './config.js',
   './fb.js',
@@ -18,7 +18,7 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('gymlog-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => (k.startsWith('gymlog-') && k !== CACHE) || k === 'gymstock-1').map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const r = e.request;
@@ -27,7 +27,7 @@ self.addEventListener('fetch', e => {
   const font = u.host === 'fonts.googleapis.com' || u.host === 'fonts.gstatic.com';
   const stock = u.host === 'raw.githubusercontent.com' && u.pathname.startsWith('/yuhonas/free-exercise-db/');
   if (stock) {
-    e.respondWith(caches.open('gymstock-1').then(c => c.match(r).then(hit => hit || fetch(r).then(res => { if (res.ok || res.type === 'opaque') c.put(r, res.clone()); return res; }))));
+    e.respondWith(caches.open('gymstock-2').then(c => c.match(r.url).then(hit => hit || fetch(r.url, { mode: 'cors' }).then(res => { if (res.ok) c.put(r.url, res.clone()); return res; }).catch(() => fetch(r)))));
     return;
   }
   if (u.origin !== location.origin && !font) return;

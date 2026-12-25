@@ -73,7 +73,7 @@ main{padding:4px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-i
 .hero[data-a=ph]{position:relative;cursor:zoom-in}
 .hero .zm{position:absolute;right:8px;top:8px;width:36px;height:36px;border-radius:18px;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center;pointer-events:none}
 .phv{position:fixed;inset:0;z-index:40;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(64px + env(safe-area-inset-top)) 8px calc(96px + env(safe-area-inset-bottom))}
-.phv img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.phv img{max-width:100%;max-height:100%;object-fit:contain;display:block;touch-action:none;transform-origin:center center;will-change:transform}
 .phv .x{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;width:52px;height:52px;border-radius:26px;background:rgba(255,255,255,.2);color:#fff;font-size:28px}
 .phv .cap{position:absolute;top:calc(24px + env(safe-area-inset-top));left:16px;right:76px;color:#fff;font-weight:700;font-size:18px;margin:0}
 .phv .pn{position:absolute;left:12px;right:12px;bottom:calc(20px + env(safe-area-inset-bottom));display:flex;gap:12px}
@@ -313,6 +313,8 @@ header,main{overflow-x:clip}
 .stkr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 0;border:0;border-bottom:1px solid var(--line,#e4e4ea);background:none;font:inherit;color:inherit}
 .stkr img{width:64px;height:44px;object-fit:cover;border-radius:8px;flex:none;background:var(--soft)}
 .stkr span{display:flex;flex-direction:column}.stkr small{color:var(--muted,#667)}
+.stkhow{margin:-2px 0 10px;font-size:14px}.stkhow summary{cursor:pointer;font-weight:700;padding:4px 0}.stkhow ol{margin:6px 0 0;padding-left:20px}.stkhow li{margin:4px 0}.stkhow .mus{margin:4px 0;color:var(--muted,#667)}
+.stkrow{display:flex;align-items:center;gap:10px;margin:-4px 0 8px}.stkrow .stkc{margin:0;flex:1}
 </style>
 </head>
 <body>
@@ -558,9 +560,12 @@ function stkAuto(m){if(!m)return '';const raw=String(m.name||'').toLowerCase(),n
   return ''}
 const stkOf=m=>!m||m.stock==='none'?'':m.stock&&STK[m.stock]?m.stock:stkAuto(m);
 const stkPics=id=>id?[{url:STKB+id+'/0.jpg',l:'Example: start'},{url:STKB+id+'/1.jpg',l:'Example: end'}]:[];
+const STKI={};async function stkInfo(id){if(!id)return null;if(STKI[id])return STKI[id];try{const r=await fetch(STKB+id+'.json');if(!r.ok)return null;const j=await r.json();return STKI[id]={pm:(j.primaryMuscles||[]).map(String),sm:(j.secondaryMuscles||[]).map(String),st:(j.instructions||[]).map(String)}}catch(e){return null}}
+function lighten(img){const go=()=>{try{if(!img.naturalWidth)return;const c=document.createElement('canvas');c.width=c.height=24;const x=c.getContext('2d');if(!x)return;x.drawImage(img,0,0,24,24);const d=x.getImageData(0,0,24,24).data;let t=0;for(let i=0;i<d.length;i+=4)t+=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];const v=t/(d.length/4)/255;img.style.filter=v<.33?'brightness(1.35)':v<.45?'brightness(1.18)':''}catch(e){}};if(img.complete)go();else img.addEventListener('load',go,{once:true})}
+function lightenAll(root){for(const i of (root||document).querySelectorAll('.gslide img,.hero[data-a=ph] img'))lighten(i)}
 
 const thumbOf=m=>m&&(m.pmach||m.photo||m.pmid||m.pend||m.pins||(stkOf(m)?{url:STKB+stkOf(m)+'/0.jpg'}:null))||null;
-function gList(m){if(!m)return [];const L=[];const add=k=>{const l=(PS.find(x=>x[0]===k)||[])[1];if(m[k])L.push({url:photoUrl(m[k]),l,k})};add('pmach');add('pins');for(const p of stkPics(stkOf(m)))L.push({...p,k:'stk'});add('photo');add('pmid');add('pend');if(L.length===1&&(L[0].k==='photo'||L[0].k==='pmach'))L[0].l='';return L}
+function gList(m){if(!m)return [];const L=[];const add=k=>{const l=(PS.find(x=>x[0]===k)||[])[1];if(m[k])L.push({url:photoUrl(m[k]),l,k})};add('pmach');add('pins');const own=!!(m.photo||m.pmid||m.pend),st=()=>{for(const p of stkPics(stkOf(m)))L.push({...p,k:'stk'})};if(!own||m.stkfirst)st();add('photo');add('pmid');add('pend');if(own&&!m.stkfirst)st();if(L.length===1&&(L[0].k==='photo'||L[0].k==='pmach'))L[0].l='';return L}
 const pad=n=>String(n).padStart(2,'0');
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const daysAgo=t=>{const n=new Date(),d=new Date(t);return Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/864e5)};
@@ -643,7 +648,7 @@ function openSum(){const pid=cur,p=S.people[pid];if(!p)return;const tk=dayKey(Da
 let mapF=null,mapP=null,retTo=null;
 function goRet(fromBack){const r=retTo;retTo=null;if(!fromBack&&typeof hback==='function')hback();if(r==='map')openMap(true);else if(r==='stk')openStk();else openSum()}
 function openStk(){const ms=machines(),ok=[],no=[],off=[];for(const m of ms){if(m.stock==='none')off.push(m);else{const id=stkOf(m);(id?ok:no).push([m,id])}}
-  const row=(m,id)=>`<button type="button" class="stkr" data-a="sumopen" data-m="${esc(m.id)}">${id?`<img src="${esc(STKB+id+'/0.jpg')}" alt="" loading="lazy">`:''}<span><b>${esc(m.name)}</b>${id?`<small>${esc(STK[id]+(m.stock?' (picked by you)':''))}</small>`:''}</span></button>`;
+  const row=(m,id)=>`<button type="button" class="stkr" data-a="sumopen" data-m="${esc(m.id)}">${id?`<img src="${esc(STKB+id+'/0.jpg')}" alt="" loading="lazy" crossorigin="anonymous">`:''}<span><b>${esc(m.name)}</b>${id?`<small>${esc(STK[id]+(m.stock?' (picked by you)':''))}</small>`:''}</span></button>`;
   openSheet('stk',head('Example photos')+`<p class="stat">Each machine is matched to the closest exercise in a free photo library. Tap a machine, then Edit machine to change or remove its example photos.</p>`+
   `<h3 class="sub">${esc('Matched ('+ok.length+')')}</h3>`+(ok.length?ok.map(([m,id])=>row(m,id)).join(''):'<p class="empty">None yet.</p>')+
   (no.length?`<h3 class="sub">${esc('No good match ('+no.length+')')}</h3>`+no.map(([m])=>row(m,'')).join(''):'')+
@@ -787,21 +792,30 @@ function openSheet(mode,html){if(!sheetMode)hpush();sheetMode=mode;const s=$('#s
 function closeSheet(fromBack){{const n=(sheetMode&&!fromBack?1:0)+(typeof retTo!=='undefined'&&retTo?1:0);if(n===1)hback();else if(n>1)hbackN(n)}ed=null;sheetMode=null;retTo=null;openId=null;openW=null;pending=null;$('#scrim').hidden=true;$('#sheet').innerHTML='';if(sheetLock){sheetLock=false;unlockScroll()}}
 const head=t=>`<div class="shead"><h2>${esc(t)}</h2><button class="x" type="button" data-a="close" aria-label="Close">×</button></div>`;
 
-function galHtml(m){const L=gList(m);if(!L.length)return '';const cr=L.some(p=>p.k==='stk')?'<p class="stkc">Example photos from free-exercise-db</p>':'';
+function galHtml(m){const L=gList(m);if(!L.length)return '';const sid=L.some(p=>p.k==='stk')?stkOf(m):'',cr=sid?`<div class="stkrow"><p class="stkc">Example photos from free-exercise-db</p><button type="button" class="seatlink" data-a="stkoff">Hide example photos</button></div><details class="stkhow" data-stk="${esc(sid)}"><summary>${esc('How to do it: '+STK[sid])}</summary><div class="stkbody"><p class="mus">Loading…</p></div></details>`:'';
   if(L.length===1&&!L[0].l)return `<div class="hero" data-a="ph" data-i="0" role="button" aria-label="Show the photo bigger"><img src="${esc(L[0].url)}" alt="${esc('Photo of '+m.name)}"><span class="zm" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></svg></span></div>`;
-  return `<div class="gal" data-gal><div class="galtrack">${L.map((p,i)=>`<figure class="hero gslide" data-a="ph" data-i="${i}" role="button" aria-label="${esc('Show '+p.l+' bigger')}"><img src="${esc(p.url)}" alt="${esc(p.l+', '+m.name)}"${p.k==='stk'?' loading="lazy"':''}><figcaption>${esc(p.l)}</figcaption><span class="zm" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></svg></span></figure>`).join('')}</div>${L.length>1?`<div class="gdots">${L.map((p,i)=>`<button type="button" data-gi="${i}" aria-label="${esc('Show '+p.l)}" aria-pressed="${i===0}"></button>`).join('')}</div>`:''}</div>`+cr}
-function wireGal(){const g=$('[data-gal]');if(!g)return;const tr=g.querySelector('.galtrack'),ds=[...g.querySelectorAll('[data-gi]')],n=tr.children.length;
+  return `<div class="gal" data-gal><div class="galtrack">${L.map((p,i)=>`<figure class="hero gslide" data-a="ph" data-i="${i}" role="button" aria-label="${esc('Show '+p.l+' bigger')}"><img src="${esc(p.url)}" alt="${esc(p.l+', '+m.name)}"${p.k==='stk'?' crossorigin="anonymous"':''}><figcaption>${esc(p.l)}</figcaption><span class="zm" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></svg></span></figure>`).join('')}</div>${L.length>1?`<div class="gdots">${L.map((p,i)=>`<button type="button" data-gi="${i}" aria-label="${esc('Show '+p.l)}" aria-pressed="${i===0}"></button>`).join('')}</div>`:''}</div>`+cr}
+function wireStk(){const h=$('details.stkhow');if(!h)return;h.addEventListener('toggle',async()=>{if(!h.open||h.dataset.done)return;const i=await stkInfo(h.dataset.stk),b=h.querySelector('.stkbody');if(!b)return;if(!i){b.innerHTML='<p class="mus">The steps could not load. Check your signal and try again.</p>';return}h.dataset.done='1';
+  const cap=x=>x.charAt(0).toUpperCase()+x.slice(1);b.innerHTML=(i.pm.length?`<p class="mus">${esc('Works: '+i.pm.map(cap).join(', ')+(i.sm.length?'. Also: '+i.sm.join(', '):''))}</p>`:'')+`<ol>${i.st.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>`})}
+function wireGal(){lightenAll($('#sheet'));wireStk();const g=$('[data-gal]');if(!g)return;const tr=g.querySelector('.galtrack'),ds=[...g.querySelectorAll('[data-gi]')],n=tr.children.length;
   const go=i=>tr.scrollTo({left:i*tr.clientWidth,behavior:'smooth'});
   ds.forEach(d=>d.onclick=()=>go(+d.dataset.gi));
   tr.onscroll=()=>{const i=Math.round(tr.scrollLeft/Math.max(1,tr.clientWidth));ds.forEach((d,j)=>d.setAttribute('aria-pressed',String(i===j)))}}
 let phI=-1;
 const phList=()=>gList(S.machines[openId]);
 const phOpen=()=>phI>=0;
+let zS=1,zX=0,zY=0;const zApply=()=>{const i=$('#phv img');if(i)i.style.transform=zS>1?`translate(${zX}px,${zY}px) scale(${zS})`:''};
+function wireZoom(img){const pts=new Map();let d0=0,s0=1,last=null,lastTap=0;const dist=()=>{const [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+  img.addEventListener('pointerdown',e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});try{img.setPointerCapture(e.pointerId)}catch(_){}if(pts.size===2){d0=dist();s0=zS}last={x:e.clientX,y:e.clientY};
+    if(pts.size===1){const n=Date.now();if(n-lastTap<300){zS=zS>1?1:2.5;zX=zY=0;zApply();lastTap=0}else lastTap=n}});
+  img.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===2&&d0){zS=Math.min(4,Math.max(1,s0*dist()/d0));if(zS===1)zX=zY=0;zApply()}else if(pts.size===1&&zS>1&&last){zX+=e.clientX-last.x;zY+=e.clientY-last.y;zApply()}last={x:e.clientX,y:e.clientY}});
+  const up=e=>{pts.delete(e.pointerId);if(pts.size<2)d0=0;const p=[...pts.values()][0];last=p?{...p}:null};img.addEventListener('pointerup',up);img.addEventListener('pointercancel',up)}
 function showPhoto(){const L=phList(),v=$('#phv');if(!v||!L.length){closePhoto();return}phI=(phI+L.length)%L.length;const p=L[phI];
+  zS=1;zX=zY=0;zApply();{const im=v.querySelector('img');if(p.k==='stk')im.crossOrigin='anonymous';else im.removeAttribute('crossorigin');im.style.filter='';im.src=p.url;lighten(im)}
   v.querySelector('img').src=p.url;v.querySelector('img').alt=p.l||'Photo';v.querySelector('.cap').textContent=p.l+(L.length>1?' ('+(phI+1)+' of '+L.length+')':'');v.querySelector('.pn').hidden=L.length<2}
 function openPhoto(i){let v=$('#phv');if(!v){v=document.createElement('div');v.id='phv';v.className='phv';v.setAttribute('role','dialog');v.setAttribute('aria-modal','true');
     v.innerHTML='<p class="cap"></p><button class="x" type="button" data-pv="x" aria-label="Close photo">×</button><img alt=""><div class="pn"><button type="button" data-pv="-1">Previous</button><button type="button" data-pv="1">Next</button></div>';
-    v.addEventListener('click',e=>{const b=e.target.closest('[data-pv]');if(b&&b.dataset.pv!=='x'){phI+=+b.dataset.pv;showPhoto();return}if(e.target.tagName!=='IMG'||b)closePhoto()});document.body.appendChild(v)}
+    wireZoom(v.querySelector('img'));v.addEventListener('click',e=>{const b=e.target.closest('[data-pv]');if(b&&b.dataset.pv!=='x'){phI+=+b.dataset.pv;showPhoto();return}if(e.target.tagName!=='IMG'||b)closePhoto()});document.body.appendChild(v)}
   if(!phOpen()&&typeof hpush==='function')hpush();phI=i;v.hidden=false;showPhoto()}
 function closePhoto(fromBack){const v=$('#phv');if(!phOpen())return;phI=-1;if(v){v.hidden=true;v.querySelector('img').removeAttribute('src')}if(!fromBack&&typeof hback==='function')hback()}
 function openDetail(id){
@@ -939,7 +953,7 @@ function openEdit(id){
   <div class="f"><span>Workouts</span>${ws.length?`<div class="checks">${ws.map(w=>`<label class="ck"><input type="checkbox" data-wk="${esc(w.id)}"${inW(w)?' checked':''}><span>${esc(w.name)}</span></label>`).join('')}</div>`:'<p class="empty">No workouts yet. Make one with + Workout at the bottom of the list.</p>'}</div>
   <label class="f"><span>Notes</span><textarea id="eno" rows="2" placeholder="Seat on 4, back pad on 2">${esc(m&&m.notes)}</textarea></label>
   <div class="f"><span>Photos</span><p id="pnone" class="empty" hidden></p><div id="pslots">${PS.map(([k,l])=>`<div class="pslot"><span class="plab">${esc(l)}${k==='pmach'?' (so people can find it)':k==='photo'?'':k==='pins'?' (if the machine has a picture of how to use it)':' (if needed)'}</span><div class="hero small" data-pv="${k}" hidden></div><div class="row"><label class="btn" for="pf-${k}"><span data-pick="${k}">Add photo</span></label><input class="vh" type="file" id="pf-${k}" data-pf="${k}" accept="image/*"><button type="button" class="btn" data-a="rmphoto" data-slot="${k}">Remove</button></div></div>`).join('')}</div></div>
-  <div class="f"><span id="estkl">Example photos</span><select id="estk" aria-labelledby="estkl"><option value="">Automatic</option><option value="none"${m&&m.stock==='none'?' selected':''}>No example photos</option>${Object.entries(STK).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,l])=>`<option value="${esc(k)}"${m&&m.stock===k?' selected':''}>${esc(l)}</option>`).join('')}</select><div class="stkpv" id="estkpv"></div></div>
+  <div class="f"><span id="estkl">Example photos</span><select id="estk" aria-labelledby="estkl"><option value="">Automatic</option><option value="none"${m&&m.stock==='none'?' selected':''}>No example photos</option>${Object.entries(STK).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,l])=>`<option value="${esc(k)}"${m&&m.stock===k?' selected':''}>${esc(l)}</option>`).join('')}</select><div class="stkpv" id="estkpv"></div><label class="ck" id="estkfl" style="margin-top:8px"><input type="checkbox" id="estkf"${m&&m.stkfirst?' checked':''}><span><b>Show example photos before ours</b><small>Otherwise they come after your start, mid and end photos</small></span></label></div>
   <div class="row">${m?'<button type="button" class="btn del" data-a="delm">Delete</button>':''}<span class="grow"></span><button type="button" class="btn" data-a="${m?'back':'close'}">Cancel</button><button class="btn pri" id="esave">Save</button></div>
   </form>`);
   $('#ef').onsubmit=ev=>{ev.preventDefault();saveMachine()};
@@ -947,7 +961,7 @@ function openEdit(id){
   for(const inp of $$('[data-pf]'))inp.onchange=async ev=>{const k=inp.dataset.pf,f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f)return;
     const blob=await shrink(f);if(!blob){toast("That photo couldn't be read. Try another one.");return}
     if(!pending)pending={};const p=pending[k];if(p&&p.url)URL.revokeObjectURL(p.url);pending[k]={blob,url:URL.createObjectURL(blob)};drawPreview()};
-  const stkUI=()=>{const sel=$('#estk');if(!sel)return;const auto=stkAuto({...(m||{}),name:$('#en').value,unit:$('#eu').value,ctype:$('#ect')?$('#ect').value:''});sel.options[0].textContent=auto?'Automatic: '+STK[auto]:'Automatic: no match found';const v=sel.value==='none'?'':sel.value||auto;$('#estkpv').innerHTML=stkPics(v).map(p=>`<img src="${esc(p.url)}" alt="${esc(p.l)}" loading="lazy">`).join('')};
+  const stkUI=()=>{const sel=$('#estk');if(!sel)return;const auto=stkAuto({...(m||{}),name:$('#en').value,unit:$('#eu').value,ctype:$('#ect')?$('#ect').value:''});sel.options[0].textContent=auto?'Automatic: '+STK[auto]:'Automatic: no match found';const v=sel.value==='none'?'':sel.value||auto;$('#estkfl').style.display=v?'':'none';$('#estkpv').innerHTML=stkPics(v).map(p=>`<img src="${esc(p.url)}" alt="${esc(p.l)}" loading="lazy" crossorigin="anonymous">`).join('')};
   $('#estk').onchange=stkUI;$('#en').addEventListener('input',stkUI);$('#eu').addEventListener('change',stkUI);$('#ect').addEventListener('change',stkUI);stkUI();
   drawPreview();
   if(!m)$('#en').focus();
@@ -995,7 +1009,7 @@ async function saveMachine(){
     catch(e){b.disabled=false;b.textContent='Save';toast(e&&(e.code==='unsupported_type'||e.code==='too_large')&&e.message?e.message:"The photo didn't save. Try again, or remove it and save.");return}
   }
   for(const [k] of PS)if(ph[k])m[k]=ph[k];
-  {const sv=$('#estk')&&$('#estk').value;if(sv==='none'||STK[sv])m.stock=sv}
+  {const sv=$('#estk')&&$('#estk').value;if(sv==='none'||STK[sv])m.stock=sv;if($('#estkf')&&$('#estkf').checked&&sv!=='none')m.stkfirst=true}
   const wsel=$$('[data-wk]').map(c=>[c.dataset.wk,c.checked]);
   const starts=$$('[data-pw]').map(i=>[i.dataset.pw,parseFloat(i.value)]).filter(([,v])=>isFinite(v)&&v>=0);
   put('machines',id,m);
@@ -1190,6 +1204,7 @@ $('#sheet').addEventListener('click',async e=>{
   else if(a==='mapfl'){mapF=b.dataset.fl;mapP=null;drawMap()}
   else if(a==='mappos'){mapP=mapP===b.dataset.pos?null:b.dataset.pos;drawMap();const r=$('.mapres');if(r&&r.scrollIntoView)r.scrollIntoView({block:'nearest',behavior:'smooth'})}
   else if(a==='sumopen'){if(!S.machines[b.dataset.m])return;const from=sheetMode;openDetail(b.dataset.m);if(from==='map'||from==='sum'||from==='stk'){retTo=from;if(typeof hpush==='function')hpush()}}
+  else if(a==='stkoff'){const id=openId,m=S.machines[id];if(!m)return;const prev=m.stock;put('machines',id,{...m,stock:'none'});openDetail(id);toast('Example photos hidden for this machine','Undo',()=>{const n=S.machines[id];if(!n)return;const o={...n};if(prev)o.stock=prev;else delete o.stock;put('machines',id,o);if(openId===id&&sheetMode==='detail')openDetail(id)})}
   else if(a==='hide'){const pid=cur,mid=openId,p=S.people[pid],m=S.machines[mid];if(!p||!m)return;const on=!hidOf(pid).has(mid);setHide(pid,mid,on);
     if(on){closeSheet();render();toast(`${m.name} is hidden from ${p.name}'s list. Find it under Hidden at the bottom.`,'Undo',()=>{setHide(pid,mid,false);render()})}
     else{hideUI();render();toast(`${m.name} is back in ${p.name}'s list`)}}
