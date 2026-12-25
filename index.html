@@ -307,6 +307,12 @@ header,main{overflow-x:clip}
 .wsort{display:flex;gap:6px;margin:8px 0 2px}
 .wsort button{flex:1;min-height:38px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:15px;font-weight:600}
 .wsort button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.stkc{font-size:12px;color:var(--muted,#667);margin:-4px 0 8px}
+.stkpv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.stkpv img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:10px;background:var(--soft)}
+.stkr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 0;border:0;border-bottom:1px solid var(--line,#e4e4ea);background:none;font:inherit;color:inherit}
+.stkr img{width:64px;height:44px;object-fit:cover;border-radius:8px;flex:none;background:var(--soft)}
+.stkr span{display:flex;flex-direction:column}.stkr small{color:var(--muted,#667)}
 </style>
 </head>
 <body>
@@ -498,8 +504,63 @@ function bigOf(e,m){if(isBody(m))return `<span class="big">${esc(String(e.r||0))
 const chgTxt=pr=>pr.assist?(pr.change<0?fmtW(-pr.change)+' '+pr.u+' less help':pr.change>0?fmtW(pr.change)+' '+pr.u+' more help':'0 '+pr.u):(pr.change>0?'+':'')+fmtW(pr.change)+' '+pr.u;
 const locTxt=(m,grouped)=>(grouped?[areaTxt(m)]:[m.floor&&floorName(m.floor),areaTxt(m)]).filter(Boolean).join(' · ')||(grouped?'':'No location yet');
 const photoUrl=p=>!p?'':(typeof p.url==='string'&&(p.url.startsWith('/_blob/')||p.url.startsWith('https://')||p.url.startsWith('data:image/'))?p.url:'/_blob/'+encodeURIComponent(p.id));
-const PS=[['photo','Start position'],['pmid','Mid position'],['pend','End position'],['pins','Instructions']];
-const thumbOf=m=>m&&(m.photo||m.pmid||m.pend||m.pins)||null;
+const PS=[['pmach','The machine'],['pins','Instructions'],['photo','Start position'],['pmid','Mid position'],['pend','End position']];
+const STKB='https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
+const STK={Ab_Crunch_Machine:'Ab crunch machine',Cable_Crunch:'Cable crunch',Crunches:'Crunches',['Sit-Up']:'Sit up',Russian_Twist:'Russian twist',Standing_Cable_Wood_Chop:'Cable wood chop',Plank:'Plank',
+Knee_Hip_Raise_On_Parallel_Bars:"Knee raise, captain's chair",Hanging_Leg_Raise:'Hanging leg raise',
+Leg_Press:'Leg press',Calf_Press_On_The_Leg_Press_Machine:'Calf press on the leg press',Hack_Squat:'Hack squat',Smith_Machine_Squat:'Smith machine squat',Barbell_Squat:'Barbell squat',Goblet_Squat:'Goblet squat',Dumbbell_Lunges:'Dumbbell lunges',Barbell_Deadlift:'Barbell deadlift',
+Leg_Extensions:'Leg extension',Seated_Leg_Curl:'Seated leg curl',Lying_Leg_Curls:'Lying leg curl',Standing_Leg_Curl:'Standing leg curl',Thigh_Abductor:'Hip abductor (outer thigh)',Thigh_Adductor:'Hip adductor (inner thigh)',
+Standing_Calf_Raises:'Standing calf raise',Seated_Calf_Raise:'Seated calf raise',
+['One-Legged_Cable_Kickback']:'Cable glute kickback',Barbell_Hip_Thrust:'Hip thrust',Barbell_Glute_Bridge:'Glute bridge',Hyperextensions_Back_Extensions:'Back extension',
+Machine_Bench_Press:'Chest press machine',Leverage_Chest_Press:'Plate loaded chest press',Leverage_Incline_Chest_Press:'Incline chest press machine',Leverage_Decline_Chest_Press:'Decline chest press machine',Cable_Chest_Press:'Cable chest press',['Barbell_Bench_Press_-_Medium_Grip']:'Barbell bench press',Smith_Machine_Bench_Press:'Smith machine bench press',Pushups:'Push ups',
+Butterfly:'Pec fly machine',Cable_Crossover:'Cable crossover fly',Reverse_Machine_Flyes:'Rear delt fly machine',Face_Pull:'Cable face pull',
+Machine_Shoulder_Military_Press:'Shoulder press machine',Cable_Shoulder_Press:'Cable shoulder press',Dumbbell_Shoulder_Press:'Dumbbell shoulder press',Smith_Machine_Overhead_Shoulder_Press:'Smith machine shoulder press',Side_Lateral_Raise:'Dumbbell lateral raise',Cable_Seated_Lateral_Raise:'Cable lateral raise',Upright_Cable_Row:'Cable upright row',Leverage_Shrug:'Shrug machine',Dumbbell_Shrug:'Dumbbell shrug',
+['Wide-Grip_Lat_Pulldown']:'Lat pulldown',['Close-Grip_Front_Lat_Pulldown']:'Close grip lat pulldown',['Straight-Arm_Pulldown']:'Straight arm pulldown',Pullups:'Pull ups','Chin-Up':'Chin ups',
+Seated_Cable_Rows:'Seated cable row',Leverage_Iso_Row:'Row machine',Leverage_High_Row:'High row machine',['Lying_T-Bar_Row']:'T bar row',['One-Arm_Dumbbell_Row']:'Dumbbell row',
+Triceps_Pushdown:'Triceps pushdown',['Triceps_Pushdown_-_Rope_Attachment']:'Triceps pushdown, rope',Triceps_Overhead_Extension_with_Rope:'Overhead triceps extension, rope',Machine_Triceps_Extension:'Triceps extension machine',Dip_Machine:'Dip machine',['Dips_-_Triceps_Version']:'Dips',
+Machine_Bicep_Curl:'Biceps curl machine',Machine_Preacher_Curls:'Preacher curl machine',Standing_Biceps_Cable_Curl:'Cable biceps curl',Dumbbell_Bicep_Curl:'Dumbbell biceps curl',Hammer_Curls:'Hammer curl',['Cable_Hammer_Curls_-_Rope_Attachment']:'Cable hammer curl, rope',
+Walking_Treadmill:'Treadmill',Bicycling_Stationary:'Exercise bike',Recumbent_Bike:'Recumbent bike',Elliptical_Trainer:'Cross trainer',Stairmaster:'Stair climber',Rowing_Stationary:'Rowing machine'};
+const STKR=[
+[/ (wood ?chop|woodchop)/,'Standing_Cable_Wood_Chop'],[/ russian twist/,'Russian_Twist'],[/ plank/,'Plank'],
+[/ (captain|knee raise|knee up|vertical knee)/,'Knee_Hip_Raise_On_Parallel_Bars'],[/ (hanging|leg raise)/,'Hanging_Leg_Raise'],
+[/ calf.* (leg press|press)|leg press.* calf/,'Calf_Press_On_The_Leg_Press_Machine'],[/ seated calf/,'Seated_Calf_Raise'],[/ calf/,'Standing_Calf_Raises'],
+[/ leg press/,'Leg_Press'],[/ hack/,'Hack_Squat'],[/ smith.* squat| squat.* smith/,'Smith_Machine_Squat'],[/ smith.* (shoulder|overhead|military)/,'Smith_Machine_Overhead_Shoulder_Press'],[/ smith.* (bench|chest)/,'Smith_Machine_Bench_Press'],
+[/ (leg|quad) ext/,'Leg_Extensions'],[/ (lying|prone) (leg |hamstring )?curl| curl.* (lying|prone)/,'Lying_Leg_Curls'],[/ standing (leg |hamstring )curl/,'Standing_Leg_Curl'],[/ (leg|hamstring|ham) curl/,'Seated_Leg_Curl'],
+[/ (abduct|outer thigh|hip abd)/,'Thigh_Abductor'],[/ (adduct|inner thigh|hip add)/,'Thigh_Adductor'],
+[/ tri.* overhead| overhead.* tri/,'Triceps_Overhead_Extension_with_Rope'],[/ tri.* rope.* (push|press|pull) ?down| rope.* (push|press) ?down/,'Triceps_Pushdown_-_Rope_Attachment'],[/ (push|press) ?down/,'Triceps_Pushdown'],[/ tri(cep|ceps)?.* dip| dip(s| machine)?\b/,'@dip'],[/ tri(cep|ceps)? .*cable| cable.* tri/,'Triceps_Pushdown'],[/ tri(cep|ceps)? /,'Machine_Triceps_Extension'],
+[/ assisted.* chin| chin ?ups?\b/,'Chin-Up'],[/ pull ?ups?\b/,'Pullups'],
+[/ straight arm/,'Straight-Arm_Pulldown'],[/ (close|narrow|v bar|v grip).* pull ?down| pull ?down.* (close|narrow|v bar)/,'Close-Grip_Front_Lat_Pulldown'],[/ (lat pull|pull ?down|lat machine)/,'Wide-Grip_Lat_Pulldown'],
+[/ face pull/,'Face_Pull'],[/ (rear delt|reverse fl|reverse pec)/,'Reverse_Machine_Flyes'],
+[/ cable.* (fly|flye|cross)| (crossover|cross over)/,'Cable_Crossover'],[/ (pec|fly|flye|flyes|butterfly)\b/,'Butterfly'],
+[/ incline.* (chest|press|bench)/,'Leverage_Incline_Chest_Press'],[/ decline.* (chest|press|bench)/,'Leverage_Decline_Chest_Press'],[/ cable.* chest| chest.* cable/,'Cable_Chest_Press'],[/ (plate|leverage|hammer strength).* chest/,'Leverage_Chest_Press'],[/ chest press| chest machine/,'Machine_Bench_Press'],[/ bench press| barbell bench/,'Barbell_Bench_Press_-_Medium_Grip'],[/ push ?ups?\b/,'Pushups'],
+[/ (lateral raise|side raise|lat raise|side lateral)/,'@lat'],[/ upright row/,'Upright_Cable_Row'],[/ shrug/,'@shrug'],
+[/ (shoulder press|military|overhead press|shoulder machine)/,'@sp'],
+[/ t ?bar/,'Lying_T-Bar_Row'],[/ high row/,'Leverage_High_Row'],[/ (seated|cable|low).* row| row.* (cable|seated)/,'Seated_Cable_Rows'],[/ dumbbell.* row/,'One-Arm_Dumbbell_Row'],[/ row(ing)? machine| (iso|machine|plate).* row| row\b/,'@row'],
+[/ preacher/,'Machine_Preacher_Curls'],[/ hammer.* curl| hammer curl/,'@ham'],[/ (bicep|biceps|arm) curl| bicep| curl/,'@curl'],
+[/ cable.* crunch| rope crunch| crunch.* cable/,'Cable_Crunch'],[/ (ab|abs|abdominal) (crunch|machine)| crunch machine/,'Ab_Crunch_Machine'],[/ crunch/,'Crunches'],[/ sit ?ups?\b/,'Sit-Up'],
+[/ (back ext|hyperext|lower back|roman chair)/,'Hyperextensions_Back_Extensions'],
+[/ kick ?back/,'One-Legged_Cable_Kickback'],[/ hip thrust/,'Barbell_Hip_Thrust'],[/ glute bridge/,'Barbell_Glute_Bridge'],
+[/ goblet/,'Goblet_Squat'],[/ lunge/,'Dumbbell_Lunges'],[/ deadlift/,'Barbell_Deadlift'],[/ squat/,'Barbell_Squat']];
+function stkAuto(m){if(!m)return '';const raw=String(m.name||'').toLowerCase(),n=' '+raw.replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ')+' ';
+  if(m.unit==='cardio'){const c=typeof m.ctype==='string'&&m.ctype?m.ctype:/ (stair|step|climb)/.test(n)?'stairs':/ (tread|run|walk)/.test(n)?'treadmill':/ row/.test(n)?'rower':/ (cross|ellip)/.test(n)?'cross':/ (bike|cycl|spin)/.test(n)?'bike':'';
+    if(/ recumbent/.test(n))return 'Recumbent_Bike';
+    return {treadmill:'Walking_Treadmill',bike:'Bicycling_Stationary',cross:'Elliptical_Trainer',stairs:'Stairmaster',rower:'Rowing_Stationary'}[c]||''}
+  const cab=/ cable/.test(n),db=/ (dumbbell|db|free weight)/.test(n);
+  for(const [re,id] of STKR)if(re.test(n)){
+    if(id==='@dip')return m.assist||/ (machine|assisted)/.test(n)?'Dip_Machine':'Dips_-_Triceps_Version';
+    if(id==='@lat')return cab?'Cable_Seated_Lateral_Raise':'Side_Lateral_Raise';
+    if(id==='@shrug')return db?'Dumbbell_Shrug':'Leverage_Shrug';
+    if(id==='@sp')return cab?'Cable_Shoulder_Press':db?'Dumbbell_Shoulder_Press':'Machine_Shoulder_Military_Press';
+    if(id==='@row')return / (rowing machine|rower)/.test(n)?'Rowing_Stationary':'Leverage_Iso_Row';
+    if(id==='@ham')return cab?'Cable_Hammer_Curls_-_Rope_Attachment':'Hammer_Curls';
+    if(id==='@curl')return cab?'Standing_Biceps_Cable_Curl':db?'Dumbbell_Bicep_Curl':'Machine_Bicep_Curl';
+    return id}
+  return ''}
+const stkOf=m=>!m||m.stock==='none'?'':m.stock&&STK[m.stock]?m.stock:stkAuto(m);
+const stkPics=id=>id?[{url:STKB+id+'/0.jpg',l:'Example: start'},{url:STKB+id+'/1.jpg',l:'Example: end'}]:[];
+
+const thumbOf=m=>m&&(m.pmach||m.photo||m.pmid||m.pend||m.pins||(stkOf(m)?{url:STKB+stkOf(m)+'/0.jpg'}:null))||null;
+function gList(m){if(!m)return [];const L=[];const add=k=>{const l=(PS.find(x=>x[0]===k)||[])[1];if(m[k])L.push({url:photoUrl(m[k]),l,k})};add('pmach');add('pins');for(const p of stkPics(stkOf(m)))L.push({...p,k:'stk'});add('photo');add('pmid');add('pend');if(L.length===1&&(L[0].k==='photo'||L[0].k==='pmach'))L[0].l='';return L}
 const pad=n=>String(n).padStart(2,'0');
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const daysAgo=t=>{const n=new Date(),d=new Date(t);return Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/864e5)};
@@ -580,7 +641,14 @@ function openSum(){const pid=cur,p=S.people[pid];if(!p)return;const tk=dayKey(Da
   const g=goalOf(pid),n=g?weekDays(pid):0,tot=[up&&up+' up',same&&same+' same',dn&&dn+' down',nb&&nb+(nb===1?' new best':' new bests')].filter(Boolean).join(', ');
   openSheet('sum',head(p.name+"'s summary")+`<p class="sumh">${esc('Today · '+fmtDate(Date.now())+' · '+rows.length+(rows.length===1?' machine':' machines')+(tot?' · '+tot:''))}</p>${g?`<p class="sumg">${esc('This week: '+n+' of '+g+(n>=g?' ✓ goal reached':''))}</p>`:''}<label class="seat"><span>${esc(p.name+"'s note for today")}</span><input id="sumnote" maxlength="120" autocomplete="off" placeholder="For example knee sore today" value="${esc(dnOf(pid,tk))}"></label>${items||'<p class="empty">Nothing saved today yet.</p>'}<p class="htip">Tap a machine to open it.</p>`)}
 let mapF=null,mapP=null,retTo=null;
-function goRet(fromBack){const r=retTo;retTo=null;if(!fromBack&&typeof hback==='function')hback();if(r==='map')openMap(true);else openSum()}
+function goRet(fromBack){const r=retTo;retTo=null;if(!fromBack&&typeof hback==='function')hback();if(r==='map')openMap(true);else if(r==='stk')openStk();else openSum()}
+function openStk(){const ms=machines(),ok=[],no=[],off=[];for(const m of ms){if(m.stock==='none')off.push(m);else{const id=stkOf(m);(id?ok:no).push([m,id])}}
+  const row=(m,id)=>`<button type="button" class="stkr" data-a="sumopen" data-m="${esc(m.id)}">${id?`<img src="${esc(STKB+id+'/0.jpg')}" alt="" loading="lazy">`:''}<span><b>${esc(m.name)}</b>${id?`<small>${esc(STK[id]+(m.stock?' (picked by you)':''))}</small>`:''}</span></button>`;
+  openSheet('stk',head('Example photos')+`<p class="stat">Each machine is matched to the closest exercise in a free photo library. Tap a machine, then Edit machine to change or remove its example photos.</p>`+
+  `<h3 class="sub">${esc('Matched ('+ok.length+')')}</h3>`+(ok.length?ok.map(([m,id])=>row(m,id)).join(''):'<p class="empty">None yet.</p>')+
+  (no.length?`<h3 class="sub">${esc('No good match ('+no.length+')')}</h3>`+no.map(([m])=>row(m,'')).join(''):'')+
+  (off.length?`<h3 class="sub">${esc('Example photos switched off ('+off.length+')')}</h3>`+off.map(m=>row(m,'')).join(''):'')+
+  '<p class="stkc">Photos from free-exercise-db on GitHub.</p><button class="donebig" type="button" data-a="close">Done</button>')}
 function mapPool(){const hp=cur&&S.people[cur]?cur:null,hid=hidOf(hp);return {hp,all:machines(),ms:machines().filter(m=>!hid.has(m.id))}}
 function openMap(keep){const {ms}=mapPool(),fs=[...new Set(ms.map(m=>m.floor||''))].sort(flCmp);
   if(mapF==null||!fs.includes(mapF)){const pf=floorF!=='*'&&fs.includes(floorF)?floorF:null;mapF=pf!=null?pf:(fs.find(f=>ms.some(m=>(m.floor||'')===f&&posName(m.pos)))??fs[0]??'')}
@@ -666,6 +734,7 @@ function botTools(canRo){
   b.push('<button class="btn minor" data-act="neww">+ Workout</button>');
   {const hp=cur&&S.people[cur]?cur:null,n=hidOf(hp).size;if(n)b.push(`<button class="btn minor" data-act="hid">${esc('Hidden for '+S.people[hp].name+' ('+n+')')}</button>`)}
   if(people().length)b.push('<button class="btn minor" data-act="people">Edit people</button>');
+  if(machines().length)b.push('<button class="btn minor" data-act="stk">Example photos</button>');
   return `<div class="tools bot">${b.join('')}</div>`;
 }
 function card(m,grouped){
@@ -718,15 +787,15 @@ function openSheet(mode,html){if(!sheetMode)hpush();sheetMode=mode;const s=$('#s
 function closeSheet(fromBack){{const n=(sheetMode&&!fromBack?1:0)+(typeof retTo!=='undefined'&&retTo?1:0);if(n===1)hback();else if(n>1)hbackN(n)}ed=null;sheetMode=null;retTo=null;openId=null;openW=null;pending=null;$('#scrim').hidden=true;$('#sheet').innerHTML='';if(sheetLock){sheetLock=false;unlockScroll()}}
 const head=t=>`<div class="shead"><h2>${esc(t)}</h2><button class="x" type="button" data-a="close" aria-label="Close">×</button></div>`;
 
-function galHtml(m){const ps=PS.filter(([k])=>m[k]);if(!ps.length)return '';
-  if(ps.length===1&&ps[0][0]==='photo')return `<div class="hero" data-a="ph" data-i="0" role="button" aria-label="Show the photo bigger"><img src="${esc(photoUrl(m.photo))}" alt="${esc('Photo of '+m.name)}"><span class="zm" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></svg></span></div>`;
-  return `<div class="gal" data-gal><div class="galtrack">${ps.map(([k,l],i)=>`<figure class="hero gslide" data-a="ph" data-i="${i}" role="button" aria-label="${esc('Show '+l+' bigger')}"><img src="${esc(photoUrl(m[k]))}" alt="${esc(l+', '+m.name)}"><figcaption>${esc(l)}</figcaption><span class="zm" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></svg></span></figure>`).join('')}</div>${ps.length>1?`<div class="gdots">${ps.map(([k,l],i)=>`<button type="button" data-gi="${i}" aria-label="${esc('Show '+l)}" aria-pressed="${i===0}"></button>`).join('')}</div>`:''}</div>`}
+function galHtml(m){const L=gList(m);if(!L.length)return '';const cr=L.some(p=>p.k==='stk')?'<p class="stkc">Example photos from free-exercise-db</p>':'';
+  if(L.length===1&&!L[0].l)return `<div class="hero" data-a="ph" data-i="0" role="button" aria-label="Show the photo bigger"><img src="${esc(L[0].url)}" alt="${esc('Photo of '+m.name)}"><span class="zm" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></svg></span></div>`;
+  return `<div class="gal" data-gal><div class="galtrack">${L.map((p,i)=>`<figure class="hero gslide" data-a="ph" data-i="${i}" role="button" aria-label="${esc('Show '+p.l+' bigger')}"><img src="${esc(p.url)}" alt="${esc(p.l+', '+m.name)}"${p.k==='stk'?' loading="lazy"':''}><figcaption>${esc(p.l)}</figcaption><span class="zm" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></svg></span></figure>`).join('')}</div>${L.length>1?`<div class="gdots">${L.map((p,i)=>`<button type="button" data-gi="${i}" aria-label="${esc('Show '+p.l)}" aria-pressed="${i===0}"></button>`).join('')}</div>`:''}</div>`+cr}
 function wireGal(){const g=$('[data-gal]');if(!g)return;const tr=g.querySelector('.galtrack'),ds=[...g.querySelectorAll('[data-gi]')],n=tr.children.length;
   const go=i=>tr.scrollTo({left:i*tr.clientWidth,behavior:'smooth'});
   ds.forEach(d=>d.onclick=()=>go(+d.dataset.gi));
   tr.onscroll=()=>{const i=Math.round(tr.scrollLeft/Math.max(1,tr.clientWidth));ds.forEach((d,j)=>d.setAttribute('aria-pressed',String(i===j)))}}
 let phI=-1;
-const phList=()=>{const m=S.machines[openId];return m?PS.filter(([k])=>m[k]).map(([k,l])=>({url:photoUrl(m[k]),l:PS.length&&!(PS.filter(([k])=>m[k]).length===1&&k==='photo')?l:''})):[]};
+const phList=()=>gList(S.machines[openId]);
 const phOpen=()=>phI>=0;
 function showPhoto(){const L=phList(),v=$('#phv');if(!v||!L.length){closePhoto();return}phI=(phI+L.length)%L.length;const p=L[phI];
   v.querySelector('img').src=p.url;v.querySelector('img').alt=p.l||'Photo';v.querySelector('.cap').textContent=p.l+(L.length>1?' ('+(phI+1)+' of '+L.length+')':'');v.querySelector('.pn').hidden=L.length<2}
@@ -869,7 +938,8 @@ function openEdit(id){
   ${m?'':`<div class="f"><span>Current weights (optional)</span>${ps.length?ps.map(p=>`<label class="pw"><span>${esc(p.name)}</span><input type="number" inputmode="decimal" step="any" min="0" placeholder="Weight" data-pw="${esc(p.id)}" aria-label="${esc(p.name+' weight')}"></label>`).join(''):'<p class="empty">Add people first and you can fill in their weights here too.</p>'}</div>`}
   <div class="f"><span>Workouts</span>${ws.length?`<div class="checks">${ws.map(w=>`<label class="ck"><input type="checkbox" data-wk="${esc(w.id)}"${inW(w)?' checked':''}><span>${esc(w.name)}</span></label>`).join('')}</div>`:'<p class="empty">No workouts yet. Make one with + Workout at the bottom of the list.</p>'}</div>
   <label class="f"><span>Notes</span><textarea id="eno" rows="2" placeholder="Seat on 4, back pad on 2">${esc(m&&m.notes)}</textarea></label>
-  <div class="f"><span>Photos</span><p id="pnone" class="empty" hidden></p><div id="pslots">${PS.map(([k,l])=>`<div class="pslot"><span class="plab">${esc(l)}${k==='photo'?'':k==='pins'?' (if the machine has a picture of how to use it)':' (if needed)'}</span><div class="hero small" data-pv="${k}" hidden></div><div class="row"><label class="btn" for="pf-${k}"><span data-pick="${k}">Add photo</span></label><input class="vh" type="file" id="pf-${k}" data-pf="${k}" accept="image/*"><button type="button" class="btn" data-a="rmphoto" data-slot="${k}">Remove</button></div></div>`).join('')}</div></div>
+  <div class="f"><span>Photos</span><p id="pnone" class="empty" hidden></p><div id="pslots">${PS.map(([k,l])=>`<div class="pslot"><span class="plab">${esc(l)}${k==='pmach'?' (so people can find it)':k==='photo'?'':k==='pins'?' (if the machine has a picture of how to use it)':' (if needed)'}</span><div class="hero small" data-pv="${k}" hidden></div><div class="row"><label class="btn" for="pf-${k}"><span data-pick="${k}">Add photo</span></label><input class="vh" type="file" id="pf-${k}" data-pf="${k}" accept="image/*"><button type="button" class="btn" data-a="rmphoto" data-slot="${k}">Remove</button></div></div>`).join('')}</div></div>
+  <div class="f"><span id="estkl">Example photos</span><select id="estk" aria-labelledby="estkl"><option value="">Automatic</option><option value="none"${m&&m.stock==='none'?' selected':''}>No example photos</option>${Object.entries(STK).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,l])=>`<option value="${esc(k)}"${m&&m.stock===k?' selected':''}>${esc(l)}</option>`).join('')}</select><div class="stkpv" id="estkpv"></div></div>
   <div class="row">${m?'<button type="button" class="btn del" data-a="delm">Delete</button>':''}<span class="grow"></span><button type="button" class="btn" data-a="${m?'back':'close'}">Cancel</button><button class="btn pri" id="esave">Save</button></div>
   </form>`);
   $('#ef').onsubmit=ev=>{ev.preventDefault();saveMachine()};
@@ -877,6 +947,8 @@ function openEdit(id){
   for(const inp of $$('[data-pf]'))inp.onchange=async ev=>{const k=inp.dataset.pf,f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f)return;
     const blob=await shrink(f);if(!blob){toast("That photo couldn't be read. Try another one.");return}
     if(!pending)pending={};const p=pending[k];if(p&&p.url)URL.revokeObjectURL(p.url);pending[k]={blob,url:URL.createObjectURL(blob)};drawPreview()};
+  const stkUI=()=>{const sel=$('#estk');if(!sel)return;const auto=stkAuto({...(m||{}),name:$('#en').value,unit:$('#eu').value,ctype:$('#ect')?$('#ect').value:''});sel.options[0].textContent=auto?'Automatic: '+STK[auto]:'Automatic: no match found';const v=sel.value==='none'?'':sel.value||auto;$('#estkpv').innerHTML=stkPics(v).map(p=>`<img src="${esc(p.url)}" alt="${esc(p.l)}" loading="lazy">`).join('')};
+  $('#estk').onchange=stkUI;$('#en').addEventListener('input',stkUI);$('#eu').addEventListener('change',stkUI);$('#ect').addEventListener('change',stkUI);stkUI();
   drawPreview();
   if(!m)$('#en').focus();
 }
@@ -923,6 +995,7 @@ async function saveMachine(){
     catch(e){b.disabled=false;b.textContent='Save';toast(e&&(e.code==='unsupported_type'||e.code==='too_large')&&e.message?e.message:"The photo didn't save. Try again, or remove it and save.");return}
   }
   for(const [k] of PS)if(ph[k])m[k]=ph[k];
+  {const sv=$('#estk')&&$('#estk').value;if(sv==='none'||STK[sv])m.stock=sv}
   const wsel=$$('[data-wk]').map(c=>[c.dataset.wk,c.checked]);
   const starts=$$('[data-pw]').map(i=>[i.dataset.pw,parseFloat(i.value)]).filter(([,v])=>isFinite(v)&&v>=0);
   put('machines',id,m);
@@ -1071,6 +1144,7 @@ $('#list').addEventListener('click',e=>{
   else if(e.target.closest('[data-act=editw]'))openWorkout(wk);
   else if(e.target.closest('[data-act=neww]'))openWorkout();
   else if(e.target.closest('[data-act=people]'))openPeople();
+  else if(e.target.closest('[data-act=stk]'))openStk();
   else if(e.target.closest('[data-act=backup]'))backup();
   else if(e.target.closest('[data-act=import]'))pickImport();
 });
@@ -1115,7 +1189,7 @@ $('#sheet').addEventListener('click',async e=>{
   else if(a==='dnote')openDn();
   else if(a==='mapfl'){mapF=b.dataset.fl;mapP=null;drawMap()}
   else if(a==='mappos'){mapP=mapP===b.dataset.pos?null:b.dataset.pos;drawMap();const r=$('.mapres');if(r&&r.scrollIntoView)r.scrollIntoView({block:'nearest',behavior:'smooth'})}
-  else if(a==='sumopen'){if(!S.machines[b.dataset.m])return;const from=sheetMode;openDetail(b.dataset.m);if(from==='map'||from==='sum'){retTo=from;if(typeof hpush==='function')hpush()}}
+  else if(a==='sumopen'){if(!S.machines[b.dataset.m])return;const from=sheetMode;openDetail(b.dataset.m);if(from==='map'||from==='sum'||from==='stk'){retTo=from;if(typeof hpush==='function')hpush()}}
   else if(a==='hide'){const pid=cur,mid=openId,p=S.people[pid],m=S.machines[mid];if(!p||!m)return;const on=!hidOf(pid).has(mid);setHide(pid,mid,on);
     if(on){closeSheet();render();toast(`${m.name} is hidden from ${p.name}'s list. Find it under Hidden at the bottom.`,'Undo',()=>{setHide(pid,mid,false);render()})}
     else{hideUI();render();toast(`${m.name} is back in ${p.name}'s list`)}}

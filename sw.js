@@ -1,5 +1,5 @@
 // Keeps the Gym log working with weak or no signal at the gym.
-const CACHE = 'gymlog-145c559730';
+const CACHE = 'gymlog-f3826bca17';
 const FILES = [
   './config.js',
   './fb.js',
@@ -25,6 +25,11 @@ self.addEventListener('fetch', e => {
   if (r.method !== 'GET') return;
   const u = new URL(r.url);
   const font = u.host === 'fonts.googleapis.com' || u.host === 'fonts.gstatic.com';
+  const stock = u.host === 'raw.githubusercontent.com' && u.pathname.startsWith('/yuhonas/free-exercise-db/');
+  if (stock) {
+    e.respondWith(caches.open('gymstock-1').then(c => c.match(r).then(hit => hit || fetch(r).then(res => { if (res.ok || res.type === 'opaque') c.put(r, res.clone()); return res; }))));
+    return;
+  }
   if (u.origin !== location.origin && !font) return;
   if (r.mode === 'navigate') {
     e.respondWith(fetch(r).then(res => { const c = res.clone(); caches.open(CACHE).then(x => x.put('./', c)); return res; })
