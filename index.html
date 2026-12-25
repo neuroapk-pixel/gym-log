@@ -241,6 +241,12 @@ header,main{overflow-x:clip}
 .mini{width:44px;height:44px;border:0;background:none;color:var(--mute);font-size:20px}
 .f{display:grid;gap:4px;margin:12px 0}
 .f>span{font-size:14px;font-weight:600}
+.flb{display:flex;flex-wrap:wrap;gap:8px}
+.flb button,.posg button{min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:15px;font-weight:600;padding:0 14px}
+.posg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.posg button{padding:0 4px;font-size:14px;line-height:1.15}
+.flb button[aria-pressed=true],.posg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.posc{font-size:13px;color:var(--mute);text-align:center}
 .f input:not([type=checkbox]),.f select,.f textarea,.prow2 input,.add input{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card);font-size:16px}
 .pw{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:8px;align-items:center}
 .checks{display:grid;gap:6px}
@@ -376,7 +382,11 @@ const list=c=>Object.entries(S[c]).map(([id,v])=>({...v,id}));
 const nat=(a,b)=>String(a||'').localeCompare(String(b||''),undefined,{numeric:true,sensitivity:'base'});
 const people=()=>list('people').sort((a,b)=>(a.o||0)-(b.o||0)||nat(a.name,b.name));
 const ordOf=m=>typeof m.ord==='number'?m.ord:1e9;
-const machines=()=>list('machines').sort((a,b)=>nat(a.floor,b.floor)||ordOf(a)-ordOf(b)||nat(a.area,b.area)||nat(a.name,b.name));
+const machines=()=>list('machines').sort((a,b)=>nat(a.floor,b.floor)||ordOf(a)-ordOf(b)||posIdx(a)-posIdx(b)||nat(a.area,b.area)||nat(a.name,b.name));
+const POS=[['FL','Front left'],['FC','Front centre'],['FR','Front right'],['ML','Middle left'],['C','Centre'],['MR','Middle right'],['BL','Back left'],['BC','Back centre'],['BR','Back right']];
+const posName=p=>{const x=POS.find(z=>z[0]===p);return x?x[1]:''};
+const posIdx=m=>{const i=POS.findIndex(z=>z[0]===(m&&m.pos));return i<0?99:i};
+const areaTxt=m=>[posName(m.pos),m.area].filter(Boolean).join(', ');
 const floorName=f=>!f?'No floor set':/^\d+$/.test(f)?'Floor '+f:f;
 const workouts=()=>list('workouts').sort((a,b)=>(a.o||0)-(b.o||0)||nat(a.name,b.name));
 const itemsOf=w=>w&&Array.isArray(w.items)?w.items:[];
@@ -400,7 +410,7 @@ const entRS=(e,m)=>isCardio(m)?'':isBody(m)?(e.s?e.s+' sets':''):rsShort(e);
 const entRSL=(e,m)=>isCardio(m)?'':isBody(m)?(e.s?e.s+' sets':''):rsLong(e);
 function bigOf(e,m){if(isBody(m))return `<span class="big">${esc(String(e.r||0))}<small>reps</small></span>`;if(isCardio(m)){const [v,u]=e.min?[e.min,'min']:e.km?[e.km,'km']:[e.w,'level'];return `<span class="big">${esc(fmtW(v))}<small>${u}</small></span>`}return `<span class="big">${esc(fmtW(e.w))}<small>${esc(unitOf(m))}</small></span>`}
 const chgTxt=pr=>pr.assist?(pr.change<0?fmtW(-pr.change)+' '+pr.u+' less help':pr.change>0?fmtW(pr.change)+' '+pr.u+' more help':'0 '+pr.u):(pr.change>0?'+':'')+fmtW(pr.change)+' '+pr.u;
-const locTxt=(m,grouped)=>(grouped?[m.area]:[m.floor&&floorName(m.floor),m.area]).filter(Boolean).join(' · ')||(grouped?'':'No location yet');
+const locTxt=(m,grouped)=>(grouped?[areaTxt(m)]:[m.floor&&floorName(m.floor),areaTxt(m)]).filter(Boolean).join(' · ')||(grouped?'':'No location yet');
 const photoUrl=p=>!p?'':(typeof p.url==='string'&&(p.url.startsWith('/_blob/')||p.url.startsWith('https://')||p.url.startsWith('data:image/'))?p.url:'/_blob/'+encodeURIComponent(p.id));
 const PS=[['photo','Start position'],['pmid','Mid position'],['pend','End position'],['pins','Instructions']];
 const thumbOf=m=>m&&(m.photo||m.pmid||m.pend||m.pins)||null;
@@ -503,7 +513,7 @@ function renderList(){
     if(!pool.length){el.innerHTML=top+`<p class="empty">No machines in this workout yet.</p><button class="btn pri" data-act="editw">Add machines to ${esc(w?w.name:'this workout')}</button>`+botTools(false);return}
   }
   const q=query.trim().toLowerCase();
-  const ms=pool.filter(m=>(reorder||q||!hid.has(m.id))&&(floorF==='*'||(m.floor||'')===floorF)&&(!q||[m.name,m.area,m.floor,m.notes].join(' ').toLowerCase().includes(q)));
+  const ms=pool.filter(m=>(reorder||q||!hid.has(m.id))&&(floorF==='*'||(m.floor||'')===floorF)&&(!q||[m.name,areaTxt(m),m.floor,m.notes].join(' ').toLowerCase().includes(q)));
   if(!ms.length){el.innerHTML=top+`<p class="empty">${!q&&hp&&pool.some(m=>hid.has(m.id))?esc('All the machines here are hidden for '+S.people[hp].name+'.'):'No machines match.'}</p>`+botTools(false);return}
   if(q&&reorder)reorder=false;
   const inW=wk!=='*'&&S.workouts[wk],grouped=!inW&&floorF==='*'&&floors().length>1;
@@ -715,8 +725,9 @@ function openEdit(id){
   const inW=w=>m?itemsOf(w).includes(id):w.id===wk;
   openSheet('edit',head(m?'Edit machine':'Add a machine')+`<form id="ef" novalidate>
   <label class="f"><span>Name</span><input id="en" autocomplete="off" placeholder="Leg press" value="${esc(m&&m.name)}"></label>
-  <label class="f"><span>Floor</span><input id="efl" list="fls" autocomplete="off" placeholder="1 for ground, 2 for upstairs" value="${esc(m&&m.floor)}"><datalist id="fls">${fl.map(f=>`<option value="${esc(f)}">`).join('')}</datalist></label>
-  <label class="f"><span>Where on the floor</span><input id="ea" autocomplete="off" placeholder="Back left" value="${esc(m&&m.area)}"></label>
+  <div class="f"><span id="efll">Floor</span><input type="hidden" id="efl" value="${esc(m&&m.floor)}"><div class="flb" role="group" aria-labelledby="efll">${[...new Set(['1','2',...fl,...(m&&m.floor?[m.floor]:[])])].map(f=>`<button type="button" data-a="setfl" data-fl="${esc(f)}" aria-pressed="${(m&&m.floor||'')===f}">${esc(f==='1'?'1 (ground)':f==='2'?'2 (upstairs)':f)}</button>`).join('')}</div></div>
+  <div class="f"><span id="eposl">Where on the floor</span><input type="hidden" id="epos" value="${esc(m&&posName(m.pos)?m.pos:'')}"><div class="posc">Front of the gym</div><div class="posg" role="group" aria-labelledby="eposl">${POS.map(([k,v])=>`<button type="button" data-a="setpos" data-pos="${k}" aria-pressed="${(m&&m.pos)===k}">${esc(v)}</button>`).join('')}</div><div class="posc">Back</div></div>
+  <label class="f"><span>Extra detail (optional)</span><input id="ea" autocomplete="off" placeholder="By the windows" value="${esc(m&&m.area)}"></label>
   <label class="f"><span>Measured in</span><select id="eu">${[['kg','Kilograms (kg)'],['lb','Pounds (lb)'],['level','Pin or level number'],['body','Bodyweight (reps and sets only)'],['cardio','Cardio (minutes and distance)']].map(([k,v])=>`<option value="${k}"${((m&&m.unit)||'kg')===k?' selected':''}>${v}</option>`).join('')}</select></label>
   <label class="f" id="estf"><span>The + and − buttons change the weight by</span><input id="est" type="number" inputmode="decimal" step="any" min="0" value="${m&&m.step>0?esc(String(m.step)):''}"></label>
   <div class="f"><label class="ck"><input type="checkbox" id="eas"${m&&m.assist?' checked':''}><span><b>Assisted machine</b><small>A seat or pad helps you, like assisted dips or pull ups, so less weight means progress</small></span></label></div>
@@ -766,7 +777,7 @@ async function shrink(file){
 async function saveMachine(){
   const name=$('#en').value.trim();if(!name){toast('Give the machine a name.');$('#en').focus();return}
   const id=openId||uid(),old=S.machines[id];
-  const m={name,floor:$('#efl').value.trim(),area:$('#ea').value.trim(),unit:$('#eu').value,notes:$('#eno').value.trim(),o:old&&old.o||Date.now()};if(old&&typeof old.ord==='number')m.ord=old.ord;if($('#eas').checked&&m.unit!=='cardio'&&m.unit!=='body')m.assist=true;{const sv=parseFloat($('#est').value);if(sv>0&&sv<=500&&m.unit!=='cardio'&&m.unit!=='body')m.step=Math.round(sv*100)/100}
+  const m={name,floor:$('#efl').value.trim(),area:$('#ea').value.trim(),...(posName($('#epos').value)?{pos:$('#epos').value}:{}),unit:$('#eu').value,notes:$('#eno').value.trim(),o:old&&old.o||Date.now()};if(old&&typeof old.ord==='number')m.ord=old.ord;if($('#eas').checked&&m.unit!=='cardio'&&m.unit!=='body')m.assist=true;{const sv=parseFloat($('#est').value);if(sv>0&&sv<=500&&m.unit!=='cardio'&&m.unit!=='body')m.step=Math.round(sv*100)/100}
   const ph={},drops=[];for(const [k] of PS)ph[k]=old&&old[k]||null;
   for(const [k] of PS)if(pending&&pending[k]==='remove'){if(ph[k])drops.push(ph[k]);ph[k]=null}
   const ups=PS.filter(([k])=>pending&&pending[k]&&pending[k]!=='remove');
@@ -855,7 +866,7 @@ function buildWorkbook(){
   ents.sort((a,b)=>b[0]-a[0]||nat(a[1].name,b[1].name));
   for(const [t,p,m,e] of ents)hist.push([xdate(t),p.name,m.name,xw(e.w,m),e.r||'',e.s||'',e.min||'',e.km||'']);
   const mach=[['Machine','Where','Unit','Notes','In workouts']];
-  for(const m of machines())mach.push([m.name,m.area||'',isCardio(m)?'cardio':isBody(m)?'bodyweight':unitOf(m)+(isAssist(m)?', assisted':''),m.notes||'',workouts().filter(w=>itemsOf(w).includes(m.id)).map(w=>w.name).join(', ')]);
+  for(const m of machines())mach.push([m.name,areaTxt(m),isCardio(m)?'cardio':isBody(m)?'bodyweight':unitOf(m)+(isAssist(m)?', assisted':''),m.notes||'',workouts().filter(w=>itemsOf(w).includes(m.id)).map(w=>w.name).join(', ')]);
   const seat=[['Person','Machine','Seat and settings']];
   for(const p of people())for(const m of machines()){const n=noteOf(p.id,m.id);if(n)seat.push([p.name,m.name,n])}
   const used=new Set(['All entries','Machines','Seat settings']),pSheets=[];
@@ -980,6 +991,8 @@ $('#sheet').addEventListener('click',async e=>{
     h[i]=ne;h.sort((a,b)=>b.t-a.t);ed=null;putLog(l.p,l.m,h);fillLogger(true);detailParts();
     const same=(x,y)=>x.t===y.t&&x.w===y.w&&(x.r||0)===(y.r||0)&&(x.s||0)===(y.s||0)&&(x.min||0)===(y.min||0)&&(x.km||0)===(y.km||0);
     toast('Entry changed','Undo',()=>{const c=S.logs[key];if(!c||!Array.isArray(c.h))return;const hh=[...c.h],j=hh.findIndex(x=>same(x,ne));if(j<0)return;hh[j]=old;putLog(c.p,c.m,hh);if(sheetMode==='detail')fillLogger(true)})}
+  else if(a==='setfl'||a==='setpos'){const fl=a==='setfl',inp=$(fl?'#efl':'#epos'),v=fl?b.dataset.fl:b.dataset.pos,on=inp.value!==v;inp.value=on?v:'';
+    for(const x of b.parentNode.querySelectorAll('button'))x.setAttribute('aria-pressed',String(on&&x===b))}
   else if(a==='rmphoto'){const k=b.dataset.slot||'photo';if(!pending)pending={};const p=pending[k];if(p&&p.url)URL.revokeObjectURL(p.url);pending[k]='remove';drawPreview()}
   else if(a==='delm'){const id=openId,m=S.machines[id];if(!m)return;if(!await ask(`Delete ${m.name}? Everyone's weights for it go too.`,'Delete'))return;
     const ph=m.photo;closeSheet();del('machines',id);for(const k of Object.keys(S.logs))if(S.logs[k]&&S.logs[k].m===id)del('logs',k);
