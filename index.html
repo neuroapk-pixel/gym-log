@@ -304,6 +304,9 @@ header,main{overflow-x:clip}
 .mapm .thumb img{width:100%;height:100%;object-fit:cover}
 .mapm b{display:block;font-weight:600}
 .mapm small{display:block;color:var(--mute);font-size:13px}
+.wsort{display:flex;gap:6px;margin:8px 0 2px}
+.wsort button{flex:1;min-height:38px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:15px;font-weight:600}
+.wsort button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 </style>
 </head>
 <body>
@@ -508,6 +511,7 @@ function whenLong(t){const k=daysAgo(t),rel=k<=0?'today':k===1?'yesterday':k+' d
 let hs=0,skipPop=0;
 function hpush(){try{history.pushState({gym:1},'');hs++}catch(e){}}
 function hback(){if(hs>0){hs--;skipPop++;history.back()}}
+function hbackN(n){n=Math.min(n,hs);if(n<1)return;hs-=n;skipPop++;history.go(-n)}
 
 /* ---------- storage ---------- */
 const queue={};
@@ -575,11 +579,12 @@ function openSum(){const pid=cur,p=S.people[pid];if(!p)return;const tk=dayKey(Da
     return `<button type="button" class="sumr" data-a="sumopen" data-m="${esc(m.id)}"><div><b>${esc(m.name)}${isB?' <span role="img" aria-label="New best">🏆</span>':''}</b><span>${esc(did+(lt?' · lighter':''))}</span></div><div class="chg ${cl}">${esc(isB?'New best'+(chg&&chg!=='First time'?'. '+chg:''):chg)}</div></button>`}).join('');
   const g=goalOf(pid),n=g?weekDays(pid):0,tot=[up&&up+' up',same&&same+' same',dn&&dn+' down',nb&&nb+(nb===1?' new best':' new bests')].filter(Boolean).join(', ');
   openSheet('sum',head(p.name+"'s summary")+`<p class="sumh">${esc('Today · '+fmtDate(Date.now())+' · '+rows.length+(rows.length===1?' machine':' machines')+(tot?' · '+tot:''))}</p>${g?`<p class="sumg">${esc('This week: '+n+' of '+g+(n>=g?' ✓ goal reached':''))}</p>`:''}<label class="seat"><span>${esc(p.name+"'s note for today")}</span><input id="sumnote" maxlength="120" autocomplete="off" placeholder="For example knee sore today" value="${esc(dnOf(pid,tk))}"></label>${items||'<p class="empty">Nothing saved today yet.</p>'}<p class="htip">Tap a machine to open it.</p>`)}
-let mapF=null,mapP=null;
+let mapF=null,mapP=null,retTo=null;
+function goRet(fromBack){const r=retTo;retTo=null;if(!fromBack&&typeof hback==='function')hback();if(r==='map')openMap(true);else openSum()}
 function mapPool(){const hp=cur&&S.people[cur]?cur:null,hid=hidOf(hp);return {hp,all:machines(),ms:machines().filter(m=>!hid.has(m.id))}}
-function openMap(){const {ms}=mapPool(),fs=[...new Set(ms.map(m=>m.floor||''))].sort(flCmp);
+function openMap(keep){const {ms}=mapPool(),fs=[...new Set(ms.map(m=>m.floor||''))].sort(flCmp);
   if(mapF==null||!fs.includes(mapF)){const pf=floorF!=='*'&&fs.includes(floorF)?floorF:null;mapF=pf!=null?pf:(fs.find(f=>ms.some(m=>(m.floor||'')===f&&posName(m.pos)))??fs[0]??'')}
-  mapP=null;openSheet('map',head('Where are you standing?')+'<div id="mapb"></div>');drawMap()}
+  if(!keep)mapP=null;openSheet('map',head('Where are you standing?')+'<div id="mapb"></div>');drawMap();if(keep){const r=$('.mapres');if(r&&r.scrollIntoView)r.scrollIntoView({block:'nearest'})}}
 function drawMap(){const el=$('#mapb');if(!el)return;const {hp,all,ms}=mapPool(),fs=[...new Set(ms.map(m=>m.floor||''))].sort(flCmp);
   if(!fs.includes(mapF))mapF=fs[0]??'';const on=ms.filter(m=>(m.floor||'')===mapF),cnt=k=>on.filter(m=>(posName(m.pos)?m.pos:'')===k).length,np=cnt('');
   const placed=on.length-np;
@@ -590,6 +595,10 @@ function drawMap(){const el=$('#mapb');if(!el)return;const {hp,all,ms}=mapPool()
   <p class="hint">Tap the square you are standing in.</p><div class="posc">Back of the gym</div><div class="mapg">${POS.map(([k,v])=>{const n=cnt(k);return `<button type="button" data-a="mappos" data-pos="${k}" aria-pressed="${mapP===k}" class="${n?'':'z'}" aria-label="${esc(v+', '+n+(n===1?' machine':' machines'))}"><span>${esc(v)}</span><b>${n}</b></button>`}).join('')}</div><div class="posc">Front (entrance)</div>
   ${np?`<button type="button" class="mapnp" data-a="mappos" data-pos="" aria-pressed="${mapP===''}">${esc('Not on the map yet ('+np+')')}</button>`:''}
   ${!placed&&on.length?'<p class="htip">Set the square for each machine in Edit machine, under Where on the floor.</p>':''}${nh>0?`<p class="htip">${esc(nh===1?'1 machine hidden for '+S.people[hp].name+' is not shown.':nh+' machines hidden for '+S.people[hp].name+' are not shown.')}</p>`:''}${res}`}
+const SNAKE=['BL','BC','BR','MR','C','ML','FL','FC','FR'];
+const snakeIdx=m=>{const i=SNAKE.indexOf(posName(m.pos)?m.pos:'');return i<0?99:i};
+function wsOf(){const p=cur&&S.people[cur];if(p)return p.wsort==='area'?'area':'order';try{return localStorage.getItem('gymlog.wsort')==='area'?'area':'order'}catch(e){return 'order'}}
+function setWsort(v){v=v==='area'?'area':'order';const p=cur&&S.people[cur];if(p){if((p.wsort==='area'?'area':'order')!==v)put('people',cur,{...p,wsort:v})}else{keep('gymlog.wsort',v);render()}window.scrollTo(0,0)}
 function renderWho(){renderRemind();
   const ps=people();
   if(loaded.people&&cur&&!S.people[cur])cur=null;
@@ -625,13 +634,15 @@ function renderList(){
     const pc=cur&&S.people[cur]?cur:null,nd=pc?pool.filter(m=>{const e=lastOf(pc,m.id);return e&&daysAgo(e.t)===0}).length:0;
     const sub=nd?`${nd} of ${pool.length} done today by ${S.people[pc].name}`:pool.length+(pool.length===1?' machine':' machines')+(t?' · last done '+whenLong(t):' · not done yet');
     top=`<div class="wkhead"><div><b>${esc(w?w.name:'')}</b><span>${esc(sub)}</span></div></div>`;
+    if(pool.length>1&&!reorder){const v=wsOf();top+=`<div class="wsort" role="group" aria-label="Order of machines"><button type="button" data-act="wsort" data-v="order" aria-pressed="${v==='order'}">In order</button><button type="button" data-act="wsort" data-v="area" aria-pressed="${v==='area'}">By area</button></div>`;
+      if(v==='area')pool=pool.map((m,i)=>[m,i]).sort((x,y)=>flCmp(x[0].floor,y[0].floor)||snakeIdx(x[0])-snakeIdx(y[0])||x[1]-y[1]).map(x=>x[0])}
     if(!pool.length){el.innerHTML=top+`<p class="empty">No machines in this workout yet.</p><button class="btn pri" data-act="editw">Add machines to ${esc(w?w.name:'this workout')}</button>`+botTools(false);return}
   }
   const q=query.trim().toLowerCase();
   const ms=pool.filter(m=>(reorder||q||!hid.has(m.id))&&(floorF==='*'||(m.floor||'')===floorF)&&(!q||[m.name,areaTxt(m),m.floor,m.notes].join(' ').toLowerCase().includes(q)));
   if(!ms.length){el.innerHTML=top+`<p class="empty">${!q&&hp&&pool.some(m=>hid.has(m.id))?esc('All the machines here are hidden for '+S.people[hp].name+'.'):'No machines match.'}</p>`+botTools(false);return}
   if(q&&reorder)reorder=false;
-  const inW=wk!=='*'&&S.workouts[wk],grouped=!inW&&floorF==='*'&&floors().length>1;
+  const inW=wk!=='*'&&S.workouts[wk],grouped=!inW&&floorF==='*'&&floors().length>1,byA=inW&&!reorder&&!q&&wsOf()==='area'&&ms.length>1;
   const wsAll=workouts(),wro=reorder&&wsAll.length>1;
   const canRo=(ms.length>1||wsAll.length>1)&&!q;
   const tools=canRo&&reorder?`<div class="tools"><button class="btn pri" data-act="reorder">Done</button></div><p class="reohint">${wro?(inW?'Drag the handle to move a workout, or to set the order of machines in '+inW.name+'.':'Drag the handle to move a workout, or a machine within its floor.')+' The new order shows for everyone.':inW?'Drag the handle to set the order of machines in '+inW.name+'. The new order shows for everyone.':'Drag the handle to move a machine within its floor.'}</p>`:'';
@@ -640,9 +651,9 @@ function renderList(){
   if(wro){html+='<h2 class="fl">Workouts</h2><div class="grp" data-g="w">'+wsAll.map(w=>{const n=itemsOf(w).filter(i=>S.machines[i]).length;return `<div class="card ro" data-r="${esc(w.id)}"><span class="thumb">${ICON}</span><span><b>${esc(w.name)}</b><span class="loc">${esc(n+(n===1?' machine':' machines'))}</span></span><span class="handle" tabindex="0" role="button" aria-label="${esc('Move '+w.name+'. Drag, or use the up and down arrow keys.')}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M4 7h16v2H4zm0 4h16v2H4zm0 4h16v2H4z"/></svg></span></div>`}).join('')+'</div>';if(!grouped&&ms.length>1)html+='<h2 class="fl">Machines</h2>'}
   const msR=wro&&ms.length<2?[]:ms;
   for(const m of (reorder?msR:ms)){
-    const f=inW?'':m.floor||'';
-    if(lastF===null||f!==lastF){if(open)html+='</div>';if(grouped)html+=`<h2 class="fl">${esc(floorName(f))}</h2>`;html+=inW?'<div class="grp" data-g="wm">':'<div class="grp">';open=true;lastF=f}
-    html+=card(m,grouped);
+    const f=byA?(m.floor||'')+'|'+(posName(m.pos)?m.pos:''):inW?'':m.floor||'';
+    if(lastF===null||f!==lastF){if(open)html+='</div>';if(grouped)html+=`<h2 class="fl">${esc(floorName(f))}</h2>`;if(byA)html+=`<h2 class="fl">${esc([m.floor?floorName(m.floor):'',posName(m.pos)||'Not on the map yet'].filter(Boolean).join(' · '))}</h2>`;html+=inW&&!byA?'<div class="grp" data-g="wm">':'<div class="grp">';open=true;lastF=f}
+    html+=card(m,grouped||byA);
   }
   if(open)html+='</div>';
   html+=toolsB;
@@ -704,7 +715,7 @@ let lockN=0,lockY=0,sheetLock=false;
 function lockScroll(){if(lockN++)return;lockY=window.scrollY||window.pageYOffset||0;const b=document.body;b.style.top=-lockY+'px';b.classList.add('lockscroll')}
 function unlockScroll(){if(!lockN||--lockN)return;const b=document.body;b.classList.remove('lockscroll');b.style.top='';window.scrollTo(0,lockY)}
 function openSheet(mode,html){if(!sheetMode)hpush();sheetMode=mode;const s=$('#sheet');s.innerHTML=html;s.scrollTop=0;$('#scrim').hidden=false;if(!sheetLock){sheetLock=true;lockScroll()}}
-function closeSheet(fromBack){if(sheetMode&&!fromBack)hback();ed=null;sheetMode=null;openId=null;openW=null;pending=null;$('#scrim').hidden=true;$('#sheet').innerHTML='';if(sheetLock){sheetLock=false;unlockScroll()}}
+function closeSheet(fromBack){{const n=(sheetMode&&!fromBack?1:0)+(typeof retTo!=='undefined'&&retTo?1:0);if(n===1)hback();else if(n>1)hbackN(n)}ed=null;sheetMode=null;retTo=null;openId=null;openW=null;pending=null;$('#scrim').hidden=true;$('#sheet').innerHTML='';if(sheetLock){sheetLock=false;unlockScroll()}}
 const head=t=>`<div class="shead"><h2>${esc(t)}</h2><button class="x" type="button" data-a="close" aria-label="Close">×</button></div>`;
 
 function galHtml(m){const ps=PS.filter(([k])=>m[k]);if(!ps.length)return '';
@@ -1041,14 +1052,15 @@ window.addEventListener('popstate',()=>{
   hs=Math.max(0,hs-1);
   if(typeof phOpen==='function'&&phOpen()){closePhoto(true);return}
   if(!$('#cf').hidden){$('#cfn').click();if(sheetMode)hpush();return}
-  if(sheetMode){closeSheet(true);return}
+  if(sheetMode){if(typeof retTo!=='undefined'&&retTo&&sheetMode==='detail'){goRet(true);return}closeSheet(true);return}
   if(view==='history'){view='machines';render();window.scrollTo(0,0)}
 });
 $('#wks').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;if(b.dataset.w==='+'){openWorkout();return}wk=b.dataset.w;showHid=false;keep('gymlog.wk',wk);render()});
 $('#floors').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;floorF=b.dataset.f;keep('gymlog.floor',floorF);render()});
-$('#mapbtn').addEventListener('click',openMap);
+$('#mapbtn').addEventListener('click',()=>openMap());
 $('#search').addEventListener('input',e=>{query=e.target.value;renderList()});
 $('#list').addEventListener('click',e=>{
+  const wsb=e.target.closest('[data-act=wsort]');if(wsb){setWsort(wsb.dataset.v);return}
   const c=e.target.closest('[data-m]');if(c){openDetail(c.dataset.m);return}
   const h=e.target.closest('[data-hm]');if(h){if(S.people[h.dataset.hpid])setCur(h.dataset.hpid);render();openDetail(h.dataset.hm);return}
   const hp=e.target.closest('[data-hp]');if(hp){histP=hp.dataset.hp;render();return}
@@ -1092,7 +1104,7 @@ $('#sheet').addEventListener('change',e=>{
 });
 $('#sheet').addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
-  if(a==='close')closeSheet();
+  if(a==='close'){if(retTo&&sheetMode==='detail'){goRet(false);return}closeSheet()}
   else if(a==='back')openDetail(openId);
   else if(a==='edit')openEdit(openId);
   else if(a==='people')openPeople();
@@ -1103,7 +1115,7 @@ $('#sheet').addEventListener('click',async e=>{
   else if(a==='dnote')openDn();
   else if(a==='mapfl'){mapF=b.dataset.fl;mapP=null;drawMap()}
   else if(a==='mappos'){mapP=mapP===b.dataset.pos?null:b.dataset.pos;drawMap();const r=$('.mapres');if(r&&r.scrollIntoView)r.scrollIntoView({block:'nearest',behavior:'smooth'})}
-  else if(a==='sumopen'){if(S.machines[b.dataset.m])openDetail(b.dataset.m)}
+  else if(a==='sumopen'){if(!S.machines[b.dataset.m])return;const from=sheetMode;openDetail(b.dataset.m);if(from==='map'||from==='sum'){retTo=from;if(typeof hpush==='function')hpush()}}
   else if(a==='hide'){const pid=cur,mid=openId,p=S.people[pid],m=S.machines[mid];if(!p||!m)return;const on=!hidOf(pid).has(mid);setHide(pid,mid,on);
     if(on){closeSheet();render();toast(`${m.name} is hidden from ${p.name}'s list. Find it under Hidden at the bottom.`,'Undo',()=>{setHide(pid,mid,false);render()})}
     else{hideUI();render();toast(`${m.name} is back in ${p.name}'s list`)}}
