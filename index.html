@@ -628,19 +628,28 @@ function seatUI(reset){const t=$('#seattop'),l=$('#seatlink'),box=$('#seatbox');
 function openSeat(){const box=$('#seatbox');if(!box)return;box.hidden=false;$('#seatlink').hidden=true;$('#seattop').hidden=true;const i=$('#lnote');if(i)i.focus()}
 function hideUI(){const b=$('#hidebtn');if(!b)return;const p=cur&&S.people[cur];b.hidden=!p;if(p)b.textContent=hidOf(cur).has(openId)?'Show in '+p.name+"'s list":'Hide from '+p.name+"'s list"}
 function setHide(pid,mid,on){const p=S.people[pid];if(!p)return;const h=(Array.isArray(p.hide)?p.hide:[]).filter(x=>x!==mid&&S.machines[x]);if(on)h.push(mid);put('people',pid,{...p,hide:h})}
+document.addEventListener('focusin',ev=>{const t=ev.target;if(!t||t.tagName!=='INPUT'||t.type!=='number')return;t._fresh=true;setTimeout(()=>{try{if(document.activeElement===t)t.select()}catch(_){}},0)});
+document.addEventListener('focusout',ev=>{if(ev.target)ev.target._fresh=false});
+document.addEventListener('beforeinput',ev=>{const t=ev.target;if(!t||!t._fresh||t.type!=='number')return;t._fresh=false;
+  if(!/^(insert|delete)/.test(ev.inputType||'')||t.value==='')return;
+  let all=false;try{all=t.selectionStart===0&&t.selectionEnd===t.value.length&&t.value.length>0}catch(_){}
+  if(all)return;t.value='';if(/^delete/.test(ev.inputType)){ev.preventDefault();t.dispatchEvent(new Event('input',{bubbles:true}))}},true);
 function fillLogger(keep){
   const m=S.machines[openId];if(!m||!$('#ld'))return;const e=cur&&lastOf(cur,openId),c=isCardio(m);
   const pn=cur&&S.people[cur]?plan(cur,openId):null;
   if(!keep){
     if(c){const v=x=>x==null||x===''?'':fmtW(x);$('#lmin').value=e?v(e.min):'';$('#lkm').value=e?v(e.km):'';$('#llv').value=e&&typeof e.w==='number'?fmtW(e.w):''}
-    else{if($('#lw'))$('#lw').value=pn&&pn.w!=null?fmtW(pn.w):e&&typeof e.w==='number'?fmtW(e.w):'';$('#lr').value=pn?pn.r:8;$('#ls').value=pn?pn.s:3}
+    else{if($('#lw'))$('#lw').value=e&&typeof e.w==='number'?fmtW(e.w):pn&&pn.w!=null?fmtW(pn.w):'';$('#lr').value=e&&e.r>0?e.r:pn?pn.r:8;$('#ls').value=pn?pn.s:3}
     const today=dayKey(Date.now());$('#ld').value=today;$('#ld').max=today}
   const lt=e?'last time '+when(e.t).toLowerCase():'first time';
   $('#lu').textContent=c||isBody(m)?lt.charAt(0).toUpperCase()+lt.slice(1):unitOf(m)+' · '+lt;
   const p=cur&&S.people[cur];$('#snl').textContent=p?'Seat and settings for '+p.name:'Seat and settings';$('#lnote').value=p?noteOf(cur,openId):'';seatUI(true);
   hideUI();const sb=$('[data-a="save"]');if(sb)sb.textContent=p?'Save for '+p.name:c?'Save session':isBody(m)?'Save reps':'Save weight';
   const ln=$('#lnext');
-  ln.innerHTML=pn&&pn.msg?`<div class="nexth"><span>${esc(pn.msg)}</span>${pn.up?`<button type="button" data-a="usenext" data-w="${esc(String(pn.up.w))}" data-r="${esc(String(pn.up.r))}">Use ${esc(fmtW(pn.up.w)+' × '+pn.up.r)}</button>`:''}</div>`:'';
+  let ub='';if(pn&&!c&&e){const tw=pn.up?pn.up.w:pn.w,tr=pn.up?pn.up.r:pn.r;
+    if(isBody(m)){if(tr>0&&tr!==e.r)ub=`<button type="button" data-a="usenext" data-r="${esc(String(tr))}">Use ${esc(tr+' reps')}</button>`}
+    else if(tw!=null&&tr>0&&(tw!==e.w||tr!==e.r))ub=`<button type="button" data-a="usenext" data-w="${esc(String(tw))}" data-r="${esc(String(tr))}">Use ${esc(fmtW(tw)+' × '+tr)}</button>`}
+  ln.innerHTML=pn&&pn.msg?`<div class="nexth"><span>${esc(pn.msg)}</span>${ub}</div>`:'';
 }
 const edForm=(e,m,i)=>{const c=isCardio(m),f=(id,lab,v,mode)=>`<label>${lab}<input id="${id}" type="number" inputmode="${mode}" min="0" step="any" value="${v==null||v===''?'':esc(String(v))}"></label>`;
   return `<div class="hedf"><p>${esc('Fix the entry from '+fmtDate(e.t))}</p>${c?f('xmin','Minutes',e.min,'decimal')+f('xkm','Km',e.km,'decimal')+f('xlv','Level',typeof e.w==='number'?e.w:'','decimal'):(isBody(m)?'':f('xw','Weight '+unitOf(m),e.w,'decimal'))+f('xr','Reps',e.r||'','numeric')+f('xs','Sets',e.s||'','numeric')}<label class="wide">Date<input id="xd" type="date" value="${dayKey(e.t)}" max="${dayKey(Date.now())}"></label><div class="row"><span class="grow"></span><button class="btn" type="button" data-a="edhc">Cancel</button><button class="btn pri" type="button" data-a="edhs" data-i="${i}">Save change</button></div></div>`};
@@ -954,7 +963,7 @@ $('#sheet').addEventListener('click',async e=>{
     if(on){closeSheet();render();toast(`${m.name} is hidden from ${p.name}'s list. Find it under Hidden at the bottom.`,'Undo',()=>{setHide(pid,mid,false);render()})}
     else{hideUI();render();toast(`${m.name} is back in ${p.name}'s list`)}}
   else if(a==='ph')openPhoto(+b.dataset.i||0);
-  else if(a==='usenext'){const i=$('#lw');if(i){i.value=fmtW(parseFloat(b.dataset.w));if(b.dataset.r)$('#lr').value=b.dataset.r;b.disabled=true;b.textContent='Filled in'}}
+  else if(a==='usenext'){const i=$('#lw');if(i&&b.dataset.w)i.value=fmtW(parseFloat(b.dataset.w));if(b.dataset.r&&$('#lr'))$('#lr').value=b.dataset.r;b.disabled=true;b.textContent='Filled in'}
   else if(a==='col'){const p=S.people[b.dataset.p],c=+b.dataset.c;if(!p||!(c>=0&&c<PAL.length))return;put('people',b.dataset.p,{...p,c});drawPeople()}
   else if(a==='pick'){setCur(b.dataset.p);ed=null;const s=$('#lp');if(s)s.value=cur;fillLogger();render()}
   else if(a==='delh'){const key=cur+'__'+openId,l=S.logs[key];if(!l||!Array.isArray(l.h))return;const h=[...l.h],[gone]=h.splice(+b.dataset.i,1);if(!gone)return;putLog(l.p,l.m,h);fillLogger();
