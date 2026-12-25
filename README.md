@@ -10,3 +10,5 @@ It runs as a web page that installs to the home screen. Shared data lives in a F
 - `sw.js`: keeps the app working with weak signal.
 
 No one's weights are stored in this repository.
+
+To fix a saved entry, open the machine and tap the pencil next to the entry in the history. You can change the weight, reps, sets and date.
