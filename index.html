@@ -362,7 +362,8 @@ function chartSvg(pr,u,col){
 const UNIT={kg:'kg',lb:'lb',level:'level',cardio:'level',body:'reps'};
 const LS='gymlog.v1';
 const ICON='<svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><g fill="currentColor"><rect x="4" y="17" width="6" height="14" rx="2"/><rect x="11" y="11" width="6" height="26" rx="2"/><rect x="31" y="11" width="6" height="26" rx="2"/><rect x="38" y="17" width="6" height="14" rx="2"/><rect x="17" y="22" width="14" height="4"/></g></svg>';
-let reorder=false,drag=null;
+let reorder=false,drag=null,showHid=false;
+const hidOf=pid=>{const p=pid&&S.people[pid];return new Set(p&&Array.isArray(p.hide)?p.hide.filter(id=>S.machines[id]):[])};
 let wkSet=false,db=null,assets=null,cur=null,floorF='*',wk='*',view='machines',histP='*',query='',openId=null,openW=null,sheetMode=null,pending=null;
 try{cur=localStorage.getItem('gymlog.cur');floorF=localStorage.getItem('gymlog.floor')||'*';wk=localStorage.getItem('gymlog.wk')||'*';wkSet=localStorage.getItem('gymlog.wk')!==null}catch(e){}
 const keep=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
@@ -484,6 +485,10 @@ function lastDone(ids,p){let t=0;for(const m of ids)for(const pid of p?[p]:Objec
 function renderList(){
   const el=$('#list');
   if(!Object.keys(S.machines).length){el.innerHTML=loaded.machines?welcome()+botTools(false):'<p class="empty">Loading your machines…</p>';return}
+  const hp=cur&&S.people[cur]?cur:null,hid=hidOf(hp);
+  if(showHid&&(!hp||!hid.size))showHid=false;
+  if(showHid&&!reorder){const hs=machines().filter(m=>hid.has(m.id));
+    el.innerHTML=`<div class="wkhead"><div><b>${esc('Hidden for '+S.people[hp].name)}</b><span>Tap a machine, then Show in ${esc(S.people[hp].name)}'s list to bring it back</span></div></div><div class="grp">${hs.map(m=>card(m,false)).join('')}</div><div class="tools bot"><button class="btn pri" data-act="hidback">Back to the list</button></div>`;return}
   let top='',pool=machines();
   if(wk!=='*'){
     const w=S.workouts[wk],ids=itemsOf(w);pool=pool.filter(m=>ids.includes(m.id)).sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));
@@ -494,8 +499,8 @@ function renderList(){
     if(!pool.length){el.innerHTML=top+`<p class="empty">No machines in this workout yet.</p><button class="btn pri" data-act="editw">Add machines to ${esc(w?w.name:'this workout')}</button>`+botTools(false);return}
   }
   const q=query.trim().toLowerCase();
-  const ms=pool.filter(m=>(floorF==='*'||(m.floor||'')===floorF)&&(!q||[m.name,m.area,m.floor,m.notes].join(' ').toLowerCase().includes(q)));
-  if(!ms.length){el.innerHTML=top+'<p class="empty">No machines match.</p>'+botTools(false);return}
+  const ms=pool.filter(m=>(reorder||q||!hid.has(m.id))&&(floorF==='*'||(m.floor||'')===floorF)&&(!q||[m.name,m.area,m.floor,m.notes].join(' ').toLowerCase().includes(q)));
+  if(!ms.length){el.innerHTML=top+`<p class="empty">${!q&&hp&&pool.some(m=>hid.has(m.id))?esc('All the machines here are hidden for '+S.people[hp].name+'.'):'No machines match.'}</p>`+botTools(false);return}
   if(q&&reorder)reorder=false;
   const inW=wk!=='*'&&S.workouts[wk],grouped=!inW&&floorF==='*'&&floors().length>1;
   const wsAll=workouts(),wro=reorder&&wsAll.length>1;
@@ -519,6 +524,7 @@ function botTools(canRo){
   if(canRo)b.push('<button class="btn minor" data-act="reorder">Reorder</button>');
   if(w)b.push(`<button class="btn minor" data-act="editw">${esc('Edit '+w.name)}</button>`);
   b.push('<button class="btn minor" data-act="neww">+ Workout</button>');
+  {const hp=cur&&S.people[cur]?cur:null,n=hidOf(hp).size;if(n)b.push(`<button class="btn minor" data-act="hid">${esc('Hidden for '+S.people[hp].name+' ('+n+')')}</button>`)}
   if(people().length)b.push('<button class="btn minor" data-act="people">Edit people</button>');
   return `<div class="tools bot">${b.join('')}</div>`;
 }
@@ -607,7 +613,7 @@ ${isCardio(m)?`  <div class="unit" id="lu"></div><div id="lnext"></div>
   <h3 class="sub">Everyone at this machine</h3><div id="dEvery"></div>
   <h3 class="sub" id="gHead">Progress</h3><div id="dProg"></div><h3 class="sub" id="hHead">History</h3><p class="stat" id="dStat"></p><div id="dHist"></div>
   <button class="donebig" type="button" data-a="close">Done</button>
-  <div class="row minor"><button class="btn" type="button" data-a="edit">Edit machine</button></div>`);
+  <div class="row minor"><button class="btn" type="button" data-a="hide" id="hidebtn" hidden></button><button class="btn" type="button" data-a="edit">Edit machine</button></div>`);
   fillLogger();detailParts();wireGal();
 }
 function seatUI(reset){const t=$('#seattop'),l=$('#seatlink'),box=$('#seatbox');if(!t||!l||!box)return;
@@ -616,6 +622,8 @@ function seatUI(reset){const t=$('#seattop'),l=$('#seatlink'),box=$('#seatbox');
   t.hidden=!n||!box.hidden;t.textContent=n?'Seat and settings: '+n:'';
   l.textContent=n?'Change seat and settings':'+ Add seat and settings'}
 function openSeat(){const box=$('#seatbox');if(!box)return;box.hidden=false;$('#seatlink').hidden=true;$('#seattop').hidden=true;const i=$('#lnote');if(i)i.focus()}
+function hideUI(){const b=$('#hidebtn');if(!b)return;const p=cur&&S.people[cur];b.hidden=!p;if(p)b.textContent=hidOf(cur).has(openId)?'Show in '+p.name+"'s list":'Hide from '+p.name+"'s list"}
+function setHide(pid,mid,on){const p=S.people[pid];if(!p)return;const h=(Array.isArray(p.hide)?p.hide:[]).filter(x=>x!==mid&&S.machines[x]);if(on)h.push(mid);put('people',pid,{...p,hide:h})}
 function fillLogger(keep){
   const m=S.machines[openId];if(!m||!$('#ld'))return;const e=cur&&lastOf(cur,openId),c=isCardio(m);
   const pn=cur&&S.people[cur]?plan(cur,openId):null;
@@ -626,7 +634,7 @@ function fillLogger(keep){
   const lt=e?'last time '+when(e.t).toLowerCase():'first time';
   $('#lu').textContent=c||isBody(m)?lt.charAt(0).toUpperCase()+lt.slice(1):unitOf(m)+' · '+lt;
   const p=cur&&S.people[cur];$('#snl').textContent=p?'Seat and settings for '+p.name:'Seat and settings';$('#lnote').value=p?noteOf(cur,openId):'';seatUI(true);
-  const sb=$('[data-a="save"]');if(sb)sb.textContent=p?'Save for '+p.name:c?'Save session':isBody(m)?'Save reps':'Save weight';
+  hideUI();const sb=$('[data-a="save"]');if(sb)sb.textContent=p?'Save for '+p.name:c?'Save session':isBody(m)?'Save reps':'Save weight';
   const ln=$('#lnext');
   ln.innerHTML=pn&&pn.msg?`<div class="nexth"><span>${esc(pn.msg)}</span>${pn.up?`<button type="button" data-a="usenext" data-w="${esc(String(pn.up.w))}" data-r="${esc(String(pn.up.r))}">Use ${esc(fmtW(pn.up.w)+' × '+pn.up.r)}</button>`:''}</div>`:'';
 }
@@ -876,7 +884,7 @@ async function backup(){
 
 /* ---------- events ---------- */
 $('#remedit').addEventListener('click',()=>openRemind());
-$('#who').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='managePeople'){openPeople();return}if(b.dataset.p){setCur(b.dataset.p);render()}});
+$('#who').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='managePeople'){openPeople();return}if(b.dataset.p){setCur(b.dataset.p);showHid=false;render()}});
 $('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;const was=view;view=b.dataset.v;if(was==='machines'&&view==='history')hpush();else if(was==='history'&&view==='machines')hback();render();window.scrollTo(0,0)});
 window.addEventListener('popstate',()=>{
   if(skipPop){skipPop--;return}
@@ -886,14 +894,16 @@ window.addEventListener('popstate',()=>{
   if(sheetMode){closeSheet(true);return}
   if(view==='history'){view='machines';render();window.scrollTo(0,0)}
 });
-$('#wks').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;if(b.dataset.w==='+'){openWorkout();return}wk=b.dataset.w;keep('gymlog.wk',wk);render()});
+$('#wks').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;if(b.dataset.w==='+'){openWorkout();return}wk=b.dataset.w;showHid=false;keep('gymlog.wk',wk);render()});
 $('#floors').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;floorF=b.dataset.f;keep('gymlog.floor',floorF);render()});
 $('#search').addEventListener('input',e=>{query=e.target.value;renderList()});
 $('#list').addEventListener('click',e=>{
   const c=e.target.closest('[data-m]');if(c){openDetail(c.dataset.m);return}
   const h=e.target.closest('[data-hm]');if(h){if(S.people[h.dataset.hpid])setCur(h.dataset.hpid);render();openDetail(h.dataset.hm);return}
   const hp=e.target.closest('[data-hp]');if(hp){histP=hp.dataset.hp;render();return}
-  if(e.target.closest('[data-act=reorder]')){reorder=!reorder;renderList();return}
+  if(e.target.closest('[data-act=reorder]')){reorder=!reorder;showHid=false;renderList();return}
+  if(e.target.closest('[data-act=hid]')){showHid=true;renderList();window.scrollTo(0,0);return}
+  if(e.target.closest('[data-act=hidback]')){showHid=false;renderList();window.scrollTo(0,0);return}
   if(e.target.closest('[data-act=add]'))openEdit();
   else if(e.target.closest('[data-act=editw]'))openWorkout(wk);
   else if(e.target.closest('[data-act=neww]'))openWorkout();
@@ -936,6 +946,9 @@ $('#sheet').addEventListener('click',async e=>{
   else if(a==='rminus'||a==='rplus'||a==='sminus'||a==='splus'){const i=$(a[0]==='r'?'#lr':'#ls');if(!i)return;let v=parseInt(i.value,10);if(!isFinite(v))v=0;v=a.endsWith('plus')?Math.min(999,v+1):Math.max(1,v-1);i.value=v}
   else if(a==='minus'||a==='plus'){const m=S.machines[openId],st=stepOf(m),i=$('#lw');let v=parseFloat(i.value);if(!isFinite(v))v=0;v=a==='plus'?v+st:Math.max(0,v-st);i.value=fmtW(v)}
   else if(a==='seat')openSeat();
+  else if(a==='hide'){const pid=cur,mid=openId,p=S.people[pid],m=S.machines[mid];if(!p||!m)return;const on=!hidOf(pid).has(mid);setHide(pid,mid,on);
+    if(on){closeSheet();render();toast(`${m.name} is hidden from ${p.name}'s list. Find it under Hidden at the bottom.`,'Undo',()=>{setHide(pid,mid,false);render()})}
+    else{hideUI();render();toast(`${m.name} is back in ${p.name}'s list`)}}
   else if(a==='ph')openPhoto(+b.dataset.i||0);
   else if(a==='usenext'){const i=$('#lw');if(i){i.value=fmtW(parseFloat(b.dataset.w));if(b.dataset.r)$('#lr').value=b.dataset.r;b.disabled=true;b.textContent='Filled in'}}
   else if(a==='col'){const p=S.people[b.dataset.p],c=+b.dataset.c;if(!p||!(c>=0&&c<PAL.length))return;put('people',b.dataset.p,{...p,c});drawPeople()}
