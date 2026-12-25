@@ -266,6 +266,24 @@ header,main{overflow-x:clip}
 .cf>div{background:var(--bg);border-radius:16px;padding:18px;max-width:420px;width:100%}
 .cf p{margin:0 0 12px;font-size:17px}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}}}
+.goalln{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:var(--mute);margin:6px 0 0;min-height:30px}
+.goalln[hidden]{display:none}
+.goalln b{color:var(--ink);font-weight:600}
+.goalln button{border:1px solid var(--line);background:var(--card);border-radius:15px;min-height:32px;padding:0 12px;font-size:14px;font-weight:600;color:var(--ink)}
+.ltrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 2px}
+.ltk{display:flex;align-items:center;gap:8px;font-size:15px}
+.ltk input{width:22px;height:22px;margin:0}
+.ltrow .seatlink{margin:0;width:auto}
+.hnote{margin:2px 0 6px;font-size:13px;color:var(--mute);font-style:italic}
+.pb{margin-left:6px}
+.sumh{margin:0 0 4px;color:var(--mute);font-size:14px}
+.sumg{margin:0 0 10px;font-size:15px}
+.sumr{display:flex;width:100%;text-align:left;justify-content:space-between;gap:10px;align-items:flex-start;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 2px}
+.sumr b{display:block;font-weight:600}
+.sumr span{display:block;font-size:14px;color:var(--mute)}
+.sumr .chg{text-align:right;flex:none;max-width:48%;font-size:14px;color:var(--ink)}
+.sumr .chg.up{color:light-dark(#0a7a3d,#5fd38d)}
+.sumr .chg.dn{color:var(--mute)}
 </style>
 </head>
 <body>
@@ -274,6 +292,7 @@ header,main{overflow-x:clip}
     <div class="top"><h1>Gym log</h1><button class="inv" id="inv" type="button" hidden>Invite</button></div>
     <div class="lbl">Logging for</div>
     <div class="chips" id="who"><button class="chip add" id="managePeople">+ Add people</button></div>
+    <div class="goalln" id="goalln" hidden></div>
     <div class="remind" id="remind"><div id="remt"></div><button type="button" id="remedit" aria-label="Change the reminder">Edit</button></div>
     <div class="tabs"><button type="button" data-v="machines" aria-pressed="true">Machines</button><button type="button" data-v="history" aria-pressed="false">History</button></div>
   </div>
@@ -324,16 +343,38 @@ const clampInt=(v,a,b,d)=>{v=parseInt(v,10);return isFinite(v)?Math.min(b,Math.m
 function planOf(pid){const p=S.people[pid]||{};const lo=clampInt(p.lo,1,50,8),hi=Math.max(lo,clampInt(p.hi,1,50,12));return {lo,hi,need:clampInt(p.need,1,4,1),sets:3}}
 const topW=(d,a)=>(a?Math.min:Math.max)(...d.es.filter(e=>typeof e.w==='number').map(e=>e.w));
 function setsAt(d,w,r){return d.es.filter(e=>e.w===w&&(e.r||0)>=r).reduce((a,e)=>a+(e.s||1),0)}
+function goalOf(pid){const p=S.people[pid];return p?clampInt(p.goal,0,7,0):0}
+function weekDays(pid){const d=new Date(),st=new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()+6)%7)).getTime(),ks=new Set();
+  for(const l of Object.values(S.logs)){if(!l||l.p!==pid||!Array.isArray(l.h)||!S.machines[l.m])continue;for(const e of l.h)if(e.t>=st)ks.add(dayKey(e.t))}return ks.size}
+function doneToday(pid){const k=dayKey(Date.now());for(const l of Object.values(S.logs)){if(!l||l.p!==pid||!Array.isArray(l.h)||!S.machines[l.m])continue;if(l.h.some(e=>dayKey(e.t)===k))return true}return false}
+function ltToday(pid){const k=dayKey(Date.now());for(const l of Object.values(S.logs)){if(!l||l.p!==pid||!Array.isArray(l.h)||!S.machines[l.m])continue;if(l.h.some(e=>e.lt&&dayKey(e.t)===k))return true}return false}
+const dnOf=(pid,k)=>{const p=S.people[pid];return p&&p.dn&&typeof p.dn[k]==='string'?p.dn[k]:''};
+function setDn(pid,k,v){const p=S.people[pid];if(!p)return;const o={...(p.dn&&typeof p.dn==='object'?p.dn:{})};if(v)o[k]=v;else delete o[k];
+  const ks=Object.keys(o).sort().reverse();for(const x of ks.slice(120))delete o[x];put('people',pid,{...p,dn:o})}
+function bestTs(pid,mid){const m=S.machines[mid],out=new Set();if(!m||isCardio(m))return out;const b=isBody(m),a=isAssist(m)&&!b;
+  const ds=sessions(hist(pid,mid).filter(e=>!e.lt&&(b?e.r>0:typeof e.w==='number'&&e.r>0))).reverse();let best=null;
+  for(const d of ds){const v=b?Math.max(...d.es.map(e=>e.r)):topW(d,a),bt=best==null||(a?v<best:v>best);
+    if(best!=null&&bt){const e=d.es.filter(e=>(b?e.r:e.w)===v).sort((x,y)=>x.t-y.t)[0];if(e)out.add(e.t)}if(bt)best=v}
+  return out}
 function plan(pid,mid){
   const m=S.machines[mid];if(!m)return null;const pl=planOf(pid);
   const all=hist(pid,mid),e0=all[0];
   if(isCardio(m))return {cardio:true,pl,msg:e0?'Last time '+entMain(e0,m)+'.':''};
-  if(isBody(m)){const bs=sessions(all).filter(d=>d.es.some(e=>e.r>0));const s0=e0&&e0.s>0?e0.s:pl.sets;
+  if(isBody(m)){const bsA=sessions(all).filter(d=>d.es.some(e=>e.r>0));let bs=sessions(all.filter(e=>!e.lt)).filter(d=>d.es.some(e=>e.r>0));const s0=e0&&e0.s>0?e0.s:pl.sets;
+    const lite=!!(bsA.length&&bs.length&&bsA[0].k!==bs[0].k);if(!bs.length)bs=bsA;
     if(!bs.length)return {w:null,r:pl.lo,s:s0,pl,body:true,msg:'Do as many reps as feel right, then try to beat it next time.'};
-    const top=Math.max(...bs[0].es.map(e=>e.r||0)),ns=bs[0].es.filter(e=>e.r===top).reduce((a,e)=>a+(e.s||1),0);
+    const tr=d=>Math.max(...d.es.map(e=>e.r||0)),top=tr(bs[0]),ns=bs[0].es.filter(e=>e.r===top).reduce((a,e)=>a+(e.s||1),0);
+    if(lite)return {w:null,r:top,s:s0,pl,body:true,lite:true,msg:`Last time was lighter. Your usual is ${top} reps${ns>1?' × '+ns+' sets':''}.`};
+    let k=1;for(let i=1;i<bs.length;i++){if(tr(bs[i-1])>tr(bs[i]))break;k++}
+    if(k>=4)return {w:null,r:top+1,s:s0,pl,body:true,stuck:k,msg:`${top} reps, the same for ${k} sessions. Try 1 more rep (${top+1}) today.`};
     return {w:null,r:top+1,s:s0,pl,body:true,msg:`Last time ${top} reps${ns>1?' × '+ns+' sets':''}. Aim for ${top+1} reps today.`}}
   const st=stepOf(m),a=isAssist(m),u=unitOf(m),rnd=v=>Math.round(v*100)/100;
-  const ds=sessions(all).filter(d=>d.es.some(e=>e.r>0&&typeof e.w==='number'));
+  const okE=e=>e.r>0&&typeof e.w==='number',wz=(x,y)=>a?x>y:x<y;
+  const dsA=sessions(all).filter(d=>d.es.some(okE));
+  let ds=sessions(all.filter(e=>!e.lt)).filter(d=>d.es.some(okE)),lite=false;
+  if(dsA.length&&ds.length&&dsA[0].k!==ds[0].k)lite=true;
+  else if(ds.length>=2&&wz(topW(ds[0],a),topW(ds[1],a))&&ds[0].es[0].t-ds[1].es[0].t<21*864e5){lite=true;ds=ds.slice(1)}
+  if(!ds.length)ds=dsA;
   if(!ds.length)return {w:e0&&typeof e0.w==='number'?e0.w:null,r:pl.lo,s:pl.sets,pl,msg:`Start at ${pl.lo} reps and work up to ${pl.hi}.`};
   const W=topW(ds[0],a);
   const at=ds[0].es.filter(e=>e.w===W&&e.r>0);const low=at.length?Math.min(...at.map(e=>e.r)):pl.lo-1;
@@ -341,10 +382,16 @@ function plan(pid,mid){
   if(gap>=42){const to=a?rnd(Math.ceil(W*1.1/st)*st):rnd(Math.max(0,Math.floor(W*0.9/st)*st));return {w:to,r:pl.lo,s:pl.sets,pl,back:true,msg:`Back after ${wks} weeks. Start ${a?'with a little more help':'lighter'} at ${fmtW(to)} ${u} for ${pl.lo} reps and build up again.`}}
   if(gap>=21){const r=Math.max(pl.lo,Math.min(pl.hi,low));return {w:W,r,s:pl.sets,pl,back:true,msg:`Back after ${wks} weeks. Repeat ${fmtW(W)} ${u} for ${r} reps before pushing on.`}}
   let n=0;for(const d of ds){if(topW(d,a)!==W||setsAt(d,W,pl.hi)<pl.sets)break;n++}
-  if(n>=pl.need){const to=a?rnd(Math.max(0,W-st)):rnd(W+st);return {w:W,r:pl.hi,s:pl.sets,pl,up:{w:to,r:pl.lo},msg:`${pl.hi} reps × ${pl.sets} sets done at ${fmtW(W)} ${u}${pl.need>1?` ${n} times`:''}. ${a?`Ready for less help: ${fmtW(to)} ${u}`:`Ready to go up to ${fmtW(to)} ${u}`} and start at ${pl.lo} reps.`}}
-  if(low>=pl.hi){const left=pl.need-n;return {w:W,r:pl.hi,s:pl.sets,pl,msg:left>0&&n>0?`${pl.hi} reps reached. ${left===1?'One more session':left+' more sessions'} at ${pl.hi} before ${a?'taking away help':'going up'}.`:`Aim for ${pl.hi} reps on all ${pl.sets} sets.`}}
+  const fin=o=>{if(lite){o.lite=true;o.msg=`Last time was lighter. Your usual is ${fmtW(W)} ${u}. `+o.msg.replace(/^Last time /,'Before that, ')}return o};
+  const nx=a?rnd(Math.max(0,W-st)):rnd(W+st),rAt=d=>{const w=topW(d,a);return Math.max(0,...d.es.filter(e=>e.w===w).map(e=>e.r||0))};
+  let k=1;for(let i=1;i<ds.length;i++){const wx=topW(ds[i-1],a),wy=topW(ds[i],a);if(wz(wy,wx)||(wx===wy&&rAt(ds[i-1])>rAt(ds[i])))break;k++}
+  const stuck=!lite&&k>=4,nxt=a?`a little less help (${fmtW(nx)} ${u})`:`the next weight (${fmtW(nx)} ${u})`;
+  if(n>=pl.need){const to=a?rnd(Math.max(0,W-st)):rnd(W+st);return fin({w:W,r:pl.hi,s:pl.sets,pl,up:{w:to,r:pl.lo},msg:`${pl.hi} reps × ${pl.sets} sets done at ${fmtW(W)} ${u}${pl.need>1?` ${n} times`:''}. ${a?`Ready for less help: ${fmtW(to)} ${u}`:`Ready to go up to ${fmtW(to)} ${u}`} and start at ${pl.lo} reps.`})}
+  if(stuck&&low>=pl.hi)return {w:W,r:pl.hi,s:pl.sets,pl,stuck:k,msg:`${fmtW(W)} ${u} for ${low} reps, the same for ${k} sessions. Try ${nxt} for ${pl.lo} reps, or all ${pl.sets} sets at ${pl.hi}.`};
+  if(low>=pl.hi){const left=pl.need-n;return fin({w:W,r:pl.hi,s:pl.sets,pl,msg:left>0&&n>0?`${pl.hi} reps reached. ${left===1?'One more session':left+' more sessions'} at ${pl.hi} before ${a?'taking away help':'going up'}.`:`Aim for ${pl.hi} reps on all ${pl.sets} sets.`})}
   const r=Math.max(pl.lo,Math.min(pl.hi,low+1));
-  return {w:W,r,s:pl.sets,pl,msg:`Last time ${fmtW(W)} ${u} for ${low} reps. Aim for ${r} reps today (range ${pl.lo} to ${pl.hi}).`}
+  if(stuck)return {w:W,r,s:pl.sets,pl,stuck:k,msg:`${fmtW(W)} ${u} for ${low} reps, the same for ${k} sessions. Try 1 more rep (${r}) or ${nxt}.`};
+  return fin({w:W,r,s:pl.sets,pl,msg:`Last time ${fmtW(W)} ${u} for ${low} reps. Aim for ${r} reps today (range ${pl.lo} to ${pl.hi}).`})
 }
 function progressOf(pid,mid){
   const m=S.machines[mid];if(!m)return null;
@@ -492,11 +539,28 @@ const remText=()=>{const r=S.logs._remind;return r&&typeof r.text==='string'?r.t
 function renderRemind(){const t=remText().trim(),el=$('#remind');if(!el)return;$('#remt').textContent=t||'No reminder set';el.style.opacity=t?'':'.7'}
 function openRemind(){openSheet('remind',head('Reminder')+`<p class="hint">Shows on the main screen for everyone in the family. One reminder per line.</p><label class="f"><span>Reminder</span><textarea id="remtx" rows="4" maxlength="300">${esc(remText())}</textarea></label><div class="row"><span class="grow"></span><button class="btn" type="button" data-a="close">Cancel</button><button class="btn pri" type="button" id="remsave">Save</button></div>`);
   $('#remsave').onclick=()=>{const t=$('#remtx').value.replace(/\r/g,'').split('\n').map(x=>x.trim()).filter(Boolean).join('\n').slice(0,300);put('logs','_remind',{text:t});closeSheet();toast('Reminder saved')}}
+function goalUI(){const el=$('#goalln');if(!el)return;const p=cur&&S.people[cur];const g=p?goalOf(cur):0,tc=p&&doneToday(cur);
+  if(!p||(!g&&!tc)){el.hidden=true;el.innerHTML='';return}const n=g?weekDays(cur):0;
+  el.hidden=false;el.innerHTML=`<span>${g?`${esc(p.name)} this week: <b>${n} of ${g}</b>${n>=g?' ✓':''}`:''}</span>${tc?`<button type="button" data-sum="1">Today's summary</button>`:''}`}
+function sumVal(es,m){if(isCardio(m)){const k=es.some(e=>e.km>0)?'km':'min';return {k,v:Math.round(es.reduce((x,e)=>x+(e[k]||0),0)*100)/100}}
+  if(isBody(m))return {k:'r',v:Math.max(0,...es.map(e=>e.r||0))};const ws=es.filter(e=>typeof e.w==='number');if(!ws.length)return null;return {k:'w',v:(isAssist(m)?Math.min:Math.max)(...ws.map(e=>e.w))}}
+function openSum(){const pid=cur,p=S.people[pid];if(!p)return;const tk=dayKey(Date.now()),rows=[];
+  for(const m of machines()){const h=hist(pid,m.id),td=h.filter(e=>dayKey(e.t)===tk);if(!td.length)continue;const pv=sessions(h.filter(e=>dayKey(e.t)<tk))[0];rows.push({m,td,pv,first:Math.min(...td.map(e=>e.t))})}
+  rows.sort((a,b)=>a.first-b.first);let up=0,same=0,dn=0,nb=0;
+  const items=rows.map(({m,td,pv})=>{const tdA=td.slice().sort((a,b)=>a.t-b.t),did=tdA.map(e=>[entMain(e,m),entRS(e,m)].filter(Boolean).join(', ')).join('; ');
+    const a=sumVal(td,m),bv=pv?sumVal(pv.es,m):null,cc=isCardio(m)?cfgOf(m):null,un=k=>k==='r'?'reps':k==='w'?unitOf(m):cUnit(cc,k);let chg='',cl='';
+    if(!a)chg='';else if(!bv||bv.k!==a.k)chg=pv?'':'First time';else{const better=a.k==='w'&&isAssist(m)?a.v<bv.v:a.v>bv.v,worse=a.k==='w'&&isAssist(m)?a.v>bv.v:a.v<bv.v,was=fmtW(bv.v)+' '+un(bv.k);
+      if(better){up++;cl='up';chg=a.k==='w'&&isAssist(m)?'Less help than last time ('+was+')':'Up from '+was}else if(worse){dn++;cl='dn';chg=a.k==='w'&&isAssist(m)?'More help than last time ('+was+')':'Down from '+was}else{same++;chg='Same as last time'}}
+    const pb=bestTs(pid,m.id),isB=td.some(e=>pb.has(e.t)),lt=td.some(e=>e.lt);if(isB)nb++;
+    return `<button type="button" class="sumr" data-a="sumopen" data-m="${esc(m.id)}"><div><b>${esc(m.name)}${isB?' <span role="img" aria-label="New best">🏆</span>':''}</b><span>${esc(did+(lt?' · lighter':''))}</span></div><div class="chg ${cl}">${esc(isB?'New best'+(chg&&chg!=='First time'?'. '+chg:''):chg)}</div></button>`}).join('');
+  const g=goalOf(pid),n=g?weekDays(pid):0,tot=[up&&up+' up',same&&same+' same',dn&&dn+' down',nb&&nb+(nb===1?' new best':' new bests')].filter(Boolean).join(', ');
+  openSheet('sum',head(p.name+"'s summary")+`<p class="sumh">${esc('Today · '+fmtDate(Date.now())+' · '+rows.length+(rows.length===1?' machine':' machines')+(tot?' · '+tot:''))}</p>${g?`<p class="sumg">${esc('This week: '+n+' of '+g+(n>=g?' ✓ goal reached':''))}</p>`:''}<label class="seat"><span>${esc(p.name+"'s note for today")}</span><input id="sumnote" maxlength="120" autocomplete="off" placeholder="For example knee sore today" value="${esc(dnOf(pid,tk))}"></label>${items||'<p class="empty">Nothing saved today yet.</p>'}<p class="htip">Tap a machine to open it.</p>`)}
 function renderWho(){renderRemind();
   const ps=people();
   if(loaded.people&&cur&&!S.people[cur])cur=null;
   if(!cur&&ps[0])setCur(ps[0].id);
   const rs=document.documentElement.style,on=cur&&S.people[cur];const V={'--pc':on&&colOf(cur),'--pcd':on&&shade(colOf(cur),.55),'--pct':on&&'#1f2128','--ov':on&&'rgba(255,255,255,.55)','--ov2':on&&'rgba(255,255,255,.6)','--ovl':on&&'rgba(0,0,0,.22)'};for(const k in V){if(V[k])rs.setProperty(k,V[k]);else rs.removeProperty(k)}
+  goalUI();
   $('#who').innerHTML=ps.map(p=>`<button class="chip" data-p="${esc(p.id)}" aria-pressed="${p.id===cur}">${dot(p.id)}${esc(p.name)}</button>`).join('')+(ps.length?'':`<button class="chip add" id="managePeople">+ Add people</button>`);
 }
 function renderWks(){
@@ -639,7 +703,7 @@ ${isCardio(m)?`  <div class="unit" id="lu"></div><div id="lnext"></div>
   <div class="cnt"><span>Reps</span><div class="step"><button type="button" data-a="rminus" aria-label="Fewer reps">−</button><input id="lr" type="number" inputmode="numeric" min="0" aria-label="Reps"><button type="button" data-a="rplus" aria-label="More reps">+</button></div></div>
   <div class="cnt"><span>Sets</span><div class="step"><button type="button" data-a="sminus" aria-label="Fewer sets">−</button><input id="ls" type="number" inputmode="numeric" min="0" aria-label="Sets"><button type="button" data-a="splus" aria-label="More sets">+</button></div></div>
   <label class="drow"><span>Date</span><input id="ld" type="date"></label>
-`}  <button class="save" type="button" data-a="save">Save weight</button><button type="button" class="seatlink" id="seatlink" data-a="seat">+ Add seat and settings</button><div id="seatbox" hidden><label class="seat"><span id="snl">Seat and settings</span><input id="lnote" maxlength="120" autocomplete="off" placeholder="For example seat 4, back pad 2"></label></div><p class="hint"${isCardio(m)?' hidden':''}>You can save after each set. The same weight and reps add up as extra sets, and Sets goes back to 1 after each save.</p>`:`<p>Add the people you train with first, then you can write down their weights here.</p><button class="save" type="button" data-a="people">Add people</button>`}</div>
+`}  <div class="ltrow"><label class="ltk"><input type="checkbox" id="llt"> Lighter day</label><button type="button" class="seatlink" id="dnlink" data-a="dnote">+ Note for today</button></div><div id="dnbox" hidden><label class="seat"><span id="dnl">Note for today</span><input id="dnote" maxlength="120" autocomplete="off" placeholder="For example knee sore today"></label></div><button class="save" type="button" data-a="save">Save weight</button><button type="button" class="seatlink" id="seatlink" data-a="seat">+ Add seat and settings</button><div id="seatbox" hidden><label class="seat"><span id="snl">Seat and settings</span><input id="lnote" maxlength="120" autocomplete="off" placeholder="For example seat 4, back pad 2"></label></div><p class="hint"${isCardio(m)?' hidden':''}>You can save after each set. The same weight and reps add up as extra sets, and Sets goes back to 1 after each save.</p>`:`<p>Add the people you train with first, then you can write down their weights here.</p><button class="save" type="button" data-a="people">Add people</button>`}</div>
   <h3 class="sub">Everyone at this machine</h3><div id="dEvery"></div>
   <h3 class="sub" id="gHead">Progress</h3><div id="dProg"></div><h3 class="sub" id="hHead">History</h3><p class="stat" id="dStat"></p><div id="dHist"></div>
   <button class="donebig" type="button" data-a="close">Done</button>
@@ -651,6 +715,12 @@ function seatUI(reset){const t=$('#seattop'),l=$('#seatlink'),box=$('#seatbox');
   if(reset){box.hidden=true;l.hidden=false}
   t.hidden=!n||!box.hidden;t.textContent=n?'Seat and settings: '+n:'';
   l.textContent=n?'Change seat and settings':'+ Add seat and settings'}
+function dnKey(){const v=$('#ld')&&$('#ld').value;return /^\d{4}-\d\d-\d\d$/.test(v||'')?v:dayKey(Date.now())}
+function dnUI(reset){const l=$('#dnlink'),box=$('#dnbox'),i=$('#dnote');if(!l||!box||!i)return;const p=cur&&S.people[cur],k=dnKey(),td=k===dayKey(Date.now());
+  const n=p?dnOf(cur,k):'';l.hidden=!p;if(reset){box.hidden=true}if(document.activeElement!==i)i.value=n;
+  const lab=td?'today':(()=>{const [y,mo,da]=k.split('-').map(Number);return fmtDate(new Date(y,mo-1,da,12).getTime())})();
+  $('#dnl').textContent=(p?p.name+"'s note for ":'Note for ')+lab;l.textContent=n?'Note: '+n:'+ Note for '+lab;if(!box.hidden)l.hidden=true}
+function openDn(){const box=$('#dnbox');if(!box)return;box.hidden=false;$('#dnlink').hidden=true;const i=$('#dnote');if(i)i.focus()}
 function openSeat(){const box=$('#seatbox');if(!box)return;box.hidden=false;$('#seatlink').hidden=true;$('#seattop').hidden=true;const i=$('#lnote');if(i)i.focus()}
 function hideUI(){const b=$('#hidebtn');if(!b)return;const p=cur&&S.people[cur];b.hidden=!p;if(p)b.textContent=hidOf(cur).has(openId)?'Show in '+p.name+"'s list":'Hide from '+p.name+"'s list"}
 function setHide(pid,mid,on){const p=S.people[pid];if(!p)return;const h=(Array.isArray(p.hide)?p.hide:[]).filter(x=>x!==mid&&S.machines[x]);if(on)h.push(mid);put('people',pid,{...p,hide:h})}
@@ -666,10 +736,10 @@ function fillLogger(keep){
   if(!keep){
     if(c){for(const k of CK){const i=$('#l'+CID[k]);if(i)i.value=e&&cHas(e,k)?fmtW(e[k]):''}}
     else{if($('#lw'))$('#lw').value=e&&typeof e.w==='number'?fmtW(e.w):pn&&pn.w!=null?fmtW(pn.w):'';$('#lr').value=e&&e.r>0?e.r:pn?pn.r:8;$('#ls').value=pn?pn.s:3}
-    const today=dayKey(Date.now());$('#ld').value=today;$('#ld').max=today}
+    const today=dayKey(Date.now());$('#ld').value=today;$('#ld').max=today;if($('#llt'))$('#llt').checked=!!(cur&&S.people[cur]&&ltToday(cur))}
   const lt=e?'last time '+when(e.t).toLowerCase():'first time';
   $('#lu').textContent=c||isBody(m)?lt.charAt(0).toUpperCase()+lt.slice(1):unitOf(m)+' · '+lt;
-  const p=cur&&S.people[cur];$('#snl').textContent=p?'Seat and settings for '+p.name:'Seat and settings';$('#lnote').value=p?noteOf(cur,openId):'';seatUI(true);
+  const p=cur&&S.people[cur];$('#snl').textContent=p?'Seat and settings for '+p.name:'Seat and settings';$('#lnote').value=p?noteOf(cur,openId):'';seatUI(true);dnUI(!keep);
   hideUI();const sb=$('[data-a="save"]');if(sb)sb.textContent=p?'Save for '+p.name:c?'Save session':isBody(m)?'Save reps':'Save weight';
   const ln=$('#lnext');
   let ub='';if(pn&&!c&&e){const tw=pn.up?pn.up.w:pn.w,tr=pn.up?pn.up.r:pn.r;
@@ -678,7 +748,7 @@ function fillLogger(keep){
   ln.innerHTML=pn&&pn.msg?`<div class="nexth"><span>${esc(pn.msg)}</span>${ub}</div>`:'';
 }
 const edForm=(e,m,i)=>{const c=isCardio(m),f=(id,lab,v,mode)=>`<label>${lab}<input id="${id}" type="number" inputmode="${mode}" min="0" step="any" value="${v==null||v===''?'':esc(String(v))}"></label>`;
-  return `<div class="hedf"><p>${esc('Fix the entry from '+fmtDate(e.t))}</p>${c?(cc=>cKeys(cc,e).map(k=>f('x'+CID[k],cLab(cc,k),cHas(e,k)?e[k]:'','decimal')).join(''))(cfgOf(m)):(isBody(m)?'':f('xw','Weight '+unitOf(m),e.w,'decimal'))+f('xr','Reps',e.r||'','numeric')+f('xs','Sets',e.s||'','numeric')}<label class="wide">Date<input id="xd" type="date" value="${dayKey(e.t)}" max="${dayKey(Date.now())}"></label><div class="row"><span class="grow"></span><button class="btn" type="button" data-a="edhc">Cancel</button><button class="btn pri" type="button" data-a="edhs" data-i="${i}">Save change</button></div></div>`};
+  return `<div class="hedf"><p>${esc('Fix the entry from '+fmtDate(e.t))}</p>${c?(cc=>cKeys(cc,e).map(k=>f('x'+CID[k],cLab(cc,k),cHas(e,k)?e[k]:'','decimal')).join(''))(cfgOf(m)):(isBody(m)?'':f('xw','Weight '+unitOf(m),e.w,'decimal'))+f('xr','Reps',e.r||'','numeric')+f('xs','Sets',e.s||'','numeric')}<label class="wide ltk"><input type="checkbox" id="xlt"${e.lt?' checked':''}> Lighter day</label><label class="wide">Date<input id="xd" type="date" value="${dayKey(e.t)}" max="${dayKey(Date.now())}"></label><div class="row"><span class="grow"></span><button class="btn" type="button" data-a="edhc">Cancel</button><button class="btn pri" type="button" data-a="edhs" data-i="${i}">Save change</button></div></div>`};
 function detailParts(){
   const m=S.machines[openId];if(!m){closeSheet();return}
   const u=unitOf(m),ps=people();
@@ -692,8 +762,8 @@ function detailParts(){
   const n30=new Set(h.filter(e=>daysAgo(e.t)<30).map(e=>dayKey(e.t))).size;
   $('#dStat').textContent=h.length?'Last done '+whenLong(h[0].t)+' · '+n30+(n30===1?' day':' days')+' in the last 30':'';
   const days=[];for(let i=0;i<h.length;i++){const k=dayKey(h[i].t);let g=days[days.length-1];if(!g||g.k!==k){g={k,t:h[i].t,rows:[]};days.push(g)}g.rows.push(i)}
-  const hb=$('#dHist');if(ed&&$('.hedf')&&hb.contains(document.activeElement))return;
-  hb.innerHTML=h.length?days.map(g=>`<div class="hday">${g.rows.slice().sort((a,b)=>h[a].t-h[b].t||b-a).map((i,j)=>{const e=h[i];if(ed&&ed.i===i&&ed.t===e.t)return edForm(e,m,i);return `<div class="hrow"><span>${j?'':esc(fmtDate(g.t))}</span><button class="hed" type="button" data-a="edh" data-i="${i}" data-t="${e.t}" aria-label="${esc('Change '+entMain(e,m)+' on '+fmtDate(e.t))}"><strong>${esc(entMain(e,m))}</strong><span>${esc(entRSL(e,m))}</span></button><button class="hedit" type="button" data-a="edh" data-i="${i}" data-t="${e.t}" aria-label="${esc('Edit '+entMain(e,m)+' on '+fmtDate(e.t))}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button class="mini" type="button" data-a="delh" data-i="${i}" aria-label="${esc('Delete '+entMain(e,m)+' on '+fmtDate(e.t))}">×</button></div>`}).join('')}</div>`).join('')+'<p class="htip">Tap the pencil to fix an entry. × deletes it.</p>':'<p class="empty">Nothing written down yet.</p>';
+  const pbs=p?bestTs(cur,openId):new Set();const hb=$('#dHist');if(ed&&$('.hedf')&&hb.contains(document.activeElement))return;
+  hb.innerHTML=h.length?days.map(g=>`<div class="hday">${g.rows.slice().sort((a,b)=>h[a].t-h[b].t||b-a).map((i,j)=>{const e=h[i];if(ed&&ed.i===i&&ed.t===e.t)return edForm(e,m,i);return `<div class="hrow"><span>${j?'':esc(fmtDate(g.t))}</span><button class="hed" type="button" data-a="edh" data-i="${i}" data-t="${e.t}" aria-label="${esc('Change '+entMain(e,m)+' on '+fmtDate(e.t))}"><strong>${esc(entMain(e,m))}${pbs.has(e.t)?'<span class="pb" role="img" aria-label="New best">🏆</span>':''}</strong><span>${esc([entRSL(e,m),e.lt?'lighter':''].filter(Boolean).join(' · '))}</span></button><button class="hedit" type="button" data-a="edh" data-i="${i}" data-t="${e.t}" aria-label="${esc('Edit '+entMain(e,m)+' on '+fmtDate(e.t))}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button class="mini" type="button" data-a="delh" data-i="${i}" aria-label="${esc('Delete '+entMain(e,m)+' on '+fmtDate(e.t))}">×</button></div>`}).join('')}${p&&dnOf(cur,g.k)?`<p class="hnote">${esc('Note: '+dnOf(cur,g.k))}</p>`:''}</div>`).join('')+'<p class="htip">Tap the pencil to fix an entry. × deletes it.</p>':'<p class="empty">Nothing written down yet.</p>';
 }
 function addEntry(pid,mid,e){const h=[e,...hist(pid,mid)].sort((a,b)=>b.t-a.t).slice(0,200);putLog(pid,mid,h)}
 let saving=false,lastTap={k:'',at:0},ed=null;
@@ -710,12 +780,13 @@ async function saveLog(){
   else if(isBody(m)){const r=parseInt($('#lr').value,10)||0;if(!(r>0)){toast('Type the reps first.');$('#lr').focus();return}ent={r,s:parseInt($('#ls').value,10)||0,t}}
   else{const w=parseFloat($('#lw').value);if(!isFinite(w)||w<0){toast('Type a weight first.');$('#lw').focus();return}
     ent={w,r:parseInt($('#lr').value,10)||0,s:parseInt($('#ls').value,10)||0,t}}
+  if($('#llt')&&$('#llt').checked)ent.lt=1;
   const pid=cur,mid=openId,nm=S.people[pid].name,label=entMain(ent,m),rs=entRS(ent,m);
   const tk=pid+'|'+mid;if(lastTap.k===tk&&Date.now()-lastTap.at<800)return;
   saving=true;const btn=$('[data-a="save"]');if(btn)btn.disabled=true;
   try{
     if(!isCardio(m)){const h0=hist(pid,mid),j=h0.findIndex(e=>dayKey(e.t)===dayKey(t)&&e.w===ent.w&&(e.r||0)===(ent.r||0));
-      if(j>=0){const old=h0[j],add=ent.s>0?ent.s:1,ne={...old,s:(old.s>0?old.s:1)+add},h=[...h0];h[j]=ne;putLog(pid,mid,h);lastTap={k:tk,at:Date.now()};
+      if(j>=0){const old=h0[j],add=ent.s>0?ent.s:1,ne={...old,s:(old.s>0?old.s:1)+add},h=[...h0];if(ent.lt)ne.lt=1;h[j]=ne;putLog(pid,mid,h);lastTap={k:tk,at:Date.now()};
         if(openId===mid){fillLogger(true);if($('#ls'))$('#ls').value=1}
         const key=pid+'__'+mid;
         toast(`Added ${add} ${add===1?'set':'sets'} for ${nm}: ${label}${!isBody(m)&&ne.r?', '+ne.r+' reps':''}, ${ne.s} sets today`,'Undo',()=>{const c=S.logs[key];if(!c||!Array.isArray(c.h))return;const hh=[...c.h],k=hh.findIndex(x=>x.t===ne.t&&x.w===ne.w&&(x.r||0)===(ne.r||0));if(k<0)return;hh[k]=old;putLog(pid,mid,hh);if(openId===mid&&sheetMode==='detail')fillLogger(true)});
@@ -729,7 +800,7 @@ async function saveLog(){
     if(!S.machines[mid]||!S.people[pid])return;
     addEntry(pid,mid,ent);lastTap={k:tk,at:Date.now()};
     if(openId===mid){fillLogger(true);if($('#ls'))$('#ls').value=1}
-    toast(`Saved ${label} for ${nm}`);
+    toast(`Saved ${label} for ${nm}`+(bestTs(pid,mid).has(ent.t)?'. New best 🏆':''));
   }finally{
     saving=false;const b=$('[data-a="save"]');if(b){b.disabled=true;setTimeout(()=>{const c=$('[data-a="save"]');if(c)c.disabled=false},500)}
   }
@@ -843,7 +914,7 @@ function openPeople(){
   $('#pform').onsubmit=e=>{e.preventDefault();const n=$('#pn').value.trim();if(!n){$('#pn').focus();return}const id=uid();const had=people().length;put('people',id,{name:n,o:Date.now()});if(!had)setCur(id);$('#pn').value='';drawPeople();render();$('#pn').focus()};
   if(!people().length)$('#pn').focus();
 }
-function drawPeople(){const ps=people();$('#plist').innerHTML=ps.length?ps.map(p=>`<div class="prow2"><input value="${esc(p.name)}" data-rn="${esc(p.id)}" aria-label="Name" autocomplete="off"><button class="btn del" type="button" data-a="delp" data-p="${esc(p.id)}">Remove</button><div class="range"><span>Reps</span><input type="number" inputmode="numeric" min="1" max="50" data-lo="${esc(p.id)}" value="${planOf(p.id).lo}" aria-label="${esc('Lowest reps for '+p.name)}"><span>to</span><input type="number" inputmode="numeric" min="1" max="50" data-hi="${esc(p.id)}" value="${planOf(p.id).hi}" aria-label="${esc('Highest reps for '+p.name)}"><span>, go up after</span><select data-need="${esc(p.id)}" aria-label="${esc('Sessions at the top before going up, for '+p.name)}">${[1,2,3].map(n=>`<option value="${n}"${planOf(p.id).need===n?' selected':''}>${n} ${n===1?'session':'sessions'}</option>`).join('')}</select><span>at the top</span></div><div class="swatches" role="group" aria-label="${esc('Colour for '+p.name)}">${PAL.map(([n,c],i)=>`<button type="button" class="sw" style="background:${c}" data-a="col" data-p="${esc(p.id)}" data-c="${i}" aria-pressed="${colIdx(p.id)===i}" aria-label="${esc(n)}"></button>`).join('')}</div></div>`).join(''):'<p class="empty">No one yet. Add yourself first.</p>'}
+function drawPeople(){const ps=people();$('#plist').innerHTML=ps.length?ps.map(p=>`<div class="prow2"><input value="${esc(p.name)}" data-rn="${esc(p.id)}" aria-label="Name" autocomplete="off"><button class="btn del" type="button" data-a="delp" data-p="${esc(p.id)}">Remove</button><div class="range"><span>Reps</span><input type="number" inputmode="numeric" min="1" max="50" data-lo="${esc(p.id)}" value="${planOf(p.id).lo}" aria-label="${esc('Lowest reps for '+p.name)}"><span>to</span><input type="number" inputmode="numeric" min="1" max="50" data-hi="${esc(p.id)}" value="${planOf(p.id).hi}" aria-label="${esc('Highest reps for '+p.name)}"><span>, go up after</span><select data-need="${esc(p.id)}" aria-label="${esc('Sessions at the top before going up, for '+p.name)}">${[1,2,3].map(n=>`<option value="${n}"${planOf(p.id).need===n?' selected':''}>${n} ${n===1?'session':'sessions'}</option>`).join('')}</select><span>at the top</span></div><div class="goalr"><span>Weekly goal</span><select data-goal="${esc(p.id)}" aria-label="${esc('Weekly goal for '+p.name)}"><option value="0">Off</option>${[1,2,3,4,5,6,7].map(n=>`<option value="${n}"${goalOf(p.id)===n?' selected':''}>${n} ${n===1?'day':'days'} a week</option>`).join('')}</select></div><div class="swatches" role="group" aria-label="${esc('Colour for '+p.name)}">${PAL.map(([n,c],i)=>`<button type="button" class="sw" style="background:${c}" data-a="col" data-p="${esc(p.id)}" data-c="${i}" aria-pressed="${colIdx(p.id)===i}" aria-label="${esc(n)}"></button>`).join('')}</div></div>`).join(''):'<p class="empty">No one yet. Add yourself first.</p>'}
 
 /* ---------- confirm and toast ---------- */
 function ask(msg,yes,kind){return new Promise(res0=>{const c=$('#cf');lockScroll();const res=v=>{unlockScroll();res0(v)};$('#cfm').textContent=msg;$('#cfy').textContent=yes;$('#cfy').className='btn '+(kind||'del');c.hidden=false;$('#cfn').focus();const done=v=>{c.hidden=true;$('#cfy').onclick=$('#cfn').onclick=null;res(v)};$('#cfy').onclick=()=>done(true);$('#cfn').onclick=()=>done(false)})}
@@ -879,35 +950,36 @@ const XU={kg:5,lb:7,level:9};
 const xw=(v,m)=>typeof v==='number'&&isFinite(v)?{n:v,s:(XU[unitOf(m)]||5)+(isInt(v)?0:1)}:'';
 const xchg=v=>{v=Math.round(v*100)/100;return {n:v,s:isInt(v)?3:4}};
 function buildWorkbook(){
-  const hist=[['Date','Person','Machine','Weight or level','Reps','Sets','Minutes','Distance','Distance in','Speed km/h','Incline %']],ents=[];
+  const hist=[['Date','Person','Machine','Weight or level','Reps','Sets','Minutes','Distance','Distance in','Speed km/h','Incline %','Best','Lighter day']],ents=[],pbM={},pbOf=(p,m)=>pbM[p.id+'__'+m.id]||(pbM[p.id+'__'+m.id]=bestTs(p.id,m.id));
   for(const l of Object.values(S.logs)){if(!l||!Array.isArray(l.h))continue;const m=S.machines[l.m],p=S.people[l.p];if(!m||!p)continue;for(const e of l.h)ents.push([e.t,p,m,e])}
   ents.sort((a,b)=>b[0]-a[0]||nat(a[1].name,b[1].name));
-  for(const [t,p,m,e] of ents)hist.push([xdate(t),p.name,m.name,xw(e.w,m),e.r||'',e.s||'',e.min||'',e.km||'',e.km&&isCardio(m)?cfgOf(m).du:'',e.sp||'',e.inc||'']);
+  for(const [t,p,m,e] of ents)hist.push([xdate(t),p.name,m.name,xw(e.w,m),e.r||'',e.s||'',e.min||'',e.km||'',e.km&&isCardio(m)?cfgOf(m).du:'',e.sp||'',e.inc||'',pbOf(p,m).has(e.t)?'Best':'',e.lt?'Lighter':'']);
   const mach=[['Machine','Where','Unit','Notes','In workouts']];
   for(const m of machines())mach.push([m.name,areaTxt(m),isCardio(m)?'cardio':isBody(m)?'bodyweight':unitOf(m)+(isAssist(m)?', assisted':''),m.notes||'',workouts().filter(w=>itemsOf(w).includes(m.id)).map(w=>w.name).join(', ')]);
   const seat=[['Person','Machine','Seat and settings']];
   for(const p of people())for(const m of machines()){const n=noteOf(p.id,m.id);if(n)seat.push([p.name,m.name,n])}
-  const used=new Set(['All entries','Machines','Seat settings']),pSheets=[];
+  const dnRows=[['Date','Person','Note']];for(const p of people()){const o=p.dn&&typeof p.dn==='object'?p.dn:{};for(const k of Object.keys(o).sort().reverse()){if(!o[k]||!/^\d{4}-\d\d-\d\d$/.test(k))continue;const [y,mo,da]=k.split('-').map(Number);dnRows.push([xdate(new Date(y,mo-1,da,12).getTime()),p.name,o[k]])}}
+  const used=new Set(['All entries','Machines','Seat settings','Day notes']),pSheets=[];
   for(const p of people()){
     let nm=String(p.name||'Person').replace(/[\[\]:*?\/\\]/g,' ').replace(/^'+|'+$/g,'').trim().slice(0,31)||'Person',b=nm,k=2;
     while(used.has(nm.toLowerCase())||used.has(nm)){nm=(b.slice(0,28)+' '+k++)}used.add(nm);used.add(nm.toLowerCase());
-    const rows=[['Machine','Weight or level','Reps','Sets','Date','Change','Minutes','Distance','Distance in','Speed km/h','Incline %']];let any=false,wA=10;
+    const rows=[['Machine','Weight or level','Reps','Sets','Date','Change','Minutes','Distance','Distance in','Speed km/h','Incline %','Best','Lighter day','Day note']];let any=false,wA=10;
     for(const m of machines()){
       const l=S.logs[p.id+'__'+m.id];const h=l&&Array.isArray(l.h)?l.h.slice().sort((a,b)=>a.t-b.t):[];if(!h.length)continue;
       if(any)rows.push([]);any=true;
       const title=m.name+(isAssist(m)?' (assisted)':'');wA=Math.max(wA,title.length+2);let first=true;
       const tops={},days=[];for(const e of h){const d=new Date(e.t).toDateString();if(!(d in tops)){tops[d]=null;days.push(d)}if(isBody(m)){if(e.r>0)tops[d]=Math.max(tops[d]??-Infinity,e.r)}else if(typeof e.w==='number'&&!isCardio(m))tops[d]=isAssist(m)?Math.min(tops[d]??Infinity,e.w):Math.max(tops[d]??-Infinity,e.w)}
       const prevOf={};let last=null;for(const d of days){prevOf[d]=last;if(tops[d]!=null)last=tops[d]}
-      let day='';
+      let day='',pday='';
       for(const e of h){const d=new Date(e.t).toDateString();let chg='';
         if(d!==day){day=d;if(prevOf[d]!=null&&tops[d]!=null)chg=xchg(tops[d]-prevOf[d])}
-        rows.push([first?{b:title}:'',xw(e.w,m),e.r||'',e.s||'',xdate(e.t),chg,e.min||'',e.km||'',e.km&&isCardio(m)?cfgOf(m).du:'',e.sp||'',e.inc||'']);first=false;
+        rows.push([first?{b:title}:'',xw(e.w,m),e.r||'',e.s||'',xdate(e.t),chg,e.min||'',e.km||'',e.km&&isCardio(m)?cfgOf(m).du:'',e.sp||'',e.inc||'',pbOf(p,m).has(e.t)?'Best':'',e.lt?'Lighter':'',d!==pday?dnOf(p.id,dayKey(e.t)):'']);pday=d;first=false;
       }
     }
     if(!any)rows.push(['No weights saved yet']);
     pSheets.push([nm,rows,[Math.min(wA,32),10,6,6,10,8,9,7]]);
   }
-  const sheets=[...pSheets,['All entries',hist,[11,Math.min(Math.max(8,...people().map(p=>String(p.name||'').length+2)),20),Math.min(Math.max(10,...machines().map(m=>String(m.name||'').length+2)),32),10,6,6,9,7]],['Machines',mach,[24,18,12,30,24]],['Seat settings',seat,[14,24,34]]];
+  const sheets=[...pSheets,['All entries',hist,[11,Math.min(Math.max(8,...people().map(p=>String(p.name||'').length+2)),20),Math.min(Math.max(10,...machines().map(m=>String(m.name||'').length+2)),32),10,6,6,9,7]],['Machines',mach,[24,18,12,30,24]],['Seat settings',seat,[14,24,34]],['Day notes',dnRows,[11,14,40]]];
   const ct=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`;
   const rels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
   const wb=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((x,i)=>`<sheet name="${xe(x[0])}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`;
@@ -926,6 +998,7 @@ async function backup(){
 
 /* ---------- events ---------- */
 $('#remedit').addEventListener('click',()=>openRemind());
+$('#goalln').addEventListener('click',e=>{if(e.target.closest('[data-sum]'))openSum()});
 $('#who').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='managePeople'){openPeople();return}if(b.dataset.p){setCur(b.dataset.p);showHid=false;render()}});
 $('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;const was=view;view=b.dataset.v;if(was==='machines'&&view==='history')hpush();else if(was==='history'&&view==='machines')hback();render();window.scrollTo(0,0)});
 window.addEventListener('popstate',()=>{
@@ -973,9 +1046,12 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)retryAll()
 $('#scrim').addEventListener('click',e=>{if(e.target.id==='scrim')closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&phOpen()){closePhoto();return}if(e.key==='Escape'&&$('#cf').hidden&&sheetMode)closeSheet()});
 $('#sheet').addEventListener('change',e=>{
+  if(e.target.id==='ld'){dnUI(true);return}
+  if(e.target.id==='dnote'||e.target.id==='sumnote'){if(!cur||!S.people[cur])return;const k=e.target.id==='dnote'?dnKey():dayKey(Date.now()),v=e.target.value.trim().slice(0,120);if(v===dnOf(cur,k))return;setDn(cur,k,v);if(e.target.id==='dnote'){const box=$('#dnbox');if(box)box.hidden=true;dnUI()}toast(v?'Note saved for '+S.people[cur].name:'Note cleared');return}
   if(e.target.id==='lp'){setCur(e.target.value);ed=null;fillLogger();render()}
   else if(e.target.id==='lnote'){if(!cur||!S.people[cur]||!S.machines[openId])return;const v=e.target.value.trim().slice(0,120);if(v===noteOf(cur,openId))return;putLog(cur,openId,hist(cur,openId),v);seatUI();toast(v?'Seat and settings saved for '+S.people[cur].name:'Seat and settings cleared')}
   else if(e.target.dataset.lo||e.target.dataset.hi||e.target.dataset.need){const id=e.target.dataset.lo||e.target.dataset.hi||e.target.dataset.need,p=S.people[id];if(!p)return;const cp=planOf(id);let lo=cp.lo,hi=cp.hi,need=cp.need;if(e.target.dataset.lo)lo=clampInt(e.target.value,1,50,lo);if(e.target.dataset.hi)hi=clampInt(e.target.value,1,50,hi);if(e.target.dataset.need)need=clampInt(e.target.value,1,4,need);if(hi<lo)[lo,hi]=[hi,lo];put('people',id,{...p,lo,hi,need});drawPeople();toast(`${p.name}: ${lo} to ${hi} reps`)}
+  else if(e.target.dataset.goal){const id=e.target.dataset.goal,p=S.people[id];if(!p)return;const g=clampInt(e.target.value,0,7,0);put('people',id,{...p,goal:g});drawPeople();toast(g?`${p.name}: goal of ${g} ${g===1?'day':'days'} a week`:`${p.name}: no weekly goal`)}
   else if(e.target.dataset.rn){const id=e.target.dataset.rn,v=e.target.value.trim(),p=S.people[id];if(p&&v&&v!==p.name)put('people',id,{...p,name:v});else if(p&&!v)e.target.value=p.name}
 });
 $('#sheet').addEventListener('click',async e=>{
@@ -988,6 +1064,8 @@ $('#sheet').addEventListener('click',async e=>{
   else if(a==='rminus'||a==='rplus'||a==='sminus'||a==='splus'){const i=$(a[0]==='r'?'#lr':'#ls');if(!i)return;let v=parseInt(i.value,10);if(!isFinite(v))v=0;v=a.endsWith('plus')?Math.min(999,v+1):Math.max(1,v-1);i.value=v}
   else if(a==='minus'||a==='plus'){const m=S.machines[openId],st=stepOf(m),i=$('#lw');let v=parseFloat(i.value);if(!isFinite(v))v=0;v=a==='plus'?v+st:Math.max(0,v-st);i.value=fmtW(v)}
   else if(a==='seat')openSeat();
+  else if(a==='dnote')openDn();
+  else if(a==='sumopen'){if(S.machines[b.dataset.m])openDetail(b.dataset.m)}
   else if(a==='hide'){const pid=cur,mid=openId,p=S.people[pid],m=S.machines[mid];if(!p||!m)return;const on=!hidOf(pid).has(mid);setHide(pid,mid,on);
     if(on){closeSheet();render();toast(`${m.name} is hidden from ${p.name}'s list. Find it under Hidden at the bottom.`,'Undo',()=>{setHide(pid,mid,false);render()})}
     else{hideUI();render();toast(`${m.name} is back in ${p.name}'s list`)}}
@@ -1007,8 +1085,8 @@ $('#sheet').addEventListener('click',async e=>{
     else if(isBody(m)){const r=parseInt($('#xr').value,10)||0;if(!(r>0)){toast('Type the reps.');$('#xr').focus();return}ne={t:old.t,r,s:parseInt($('#xs').value,10)||0}}
     else{const w=num('#xw');if(w==null){toast('Type a weight.');$('#xw').focus();return}ne={...old,w,r:parseInt($('#xr').value,10)||0,s:parseInt($('#xs').value,10)||0}}
     {const dv=$('#xd')&&$('#xd').value;if(dv&&dv!==dayKey(old.t)){const [y,mo,da]=dv.split('-').map(Number);let x=new Date(y,mo-1,da,12).getTime();if(isFinite(x)&&x<=Date.now()+864e5){while(h.some((z,k)=>k!==i&&z.t===x))x++;ne.t=x}}}
-    h[i]=ne;h.sort((a,b)=>b.t-a.t);ed=null;putLog(l.p,l.m,h);fillLogger(true);detailParts();
-    const same=(x,y)=>x.t===y.t&&x.w===y.w&&(x.r||0)===(y.r||0)&&(x.s||0)===(y.s||0)&&(x.min||0)===(y.min||0)&&(x.km||0)===(y.km||0)&&(x.sp||0)===(y.sp||0)&&(x.inc||0)===(y.inc||0);
+    if($('#xlt')){if($('#xlt').checked)ne.lt=1;else delete ne.lt}h[i]=ne;h.sort((a,b)=>b.t-a.t);ed=null;putLog(l.p,l.m,h);fillLogger(true);detailParts();
+    const same=(x,y)=>x.t===y.t&&!x.lt===!y.lt&&x.w===y.w&&(x.r||0)===(y.r||0)&&(x.s||0)===(y.s||0)&&(x.min||0)===(y.min||0)&&(x.km||0)===(y.km||0)&&(x.sp||0)===(y.sp||0)&&(x.inc||0)===(y.inc||0);
     toast('Entry changed','Undo',()=>{const c=S.logs[key];if(!c||!Array.isArray(c.h))return;const hh=[...c.h],j=hh.findIndex(x=>same(x,ne));if(j<0)return;hh[j]=old;putLog(c.p,c.m,hh);if(sheetMode==='detail')fillLogger(true)})}
   else if(a==='setfl'||a==='setpos'){const fl=a==='setfl',inp=$(fl?'#efl':'#epos'),v=fl?b.dataset.fl:b.dataset.pos,on=inp.value!==v;inp.value=on?v:'';
     for(const x of b.parentNode.querySelectorAll('button'))x.setAttribute('aria-pressed',String(on&&x===b))}
