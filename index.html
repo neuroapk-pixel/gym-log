@@ -715,8 +715,8 @@ function openEdit(id){
   const inW=w=>m?itemsOf(w).includes(id):w.id===wk;
   openSheet('edit',head(m?'Edit machine':'Add a machine')+`<form id="ef" novalidate>
   <label class="f"><span>Name</span><input id="en" autocomplete="off" placeholder="Leg press" value="${esc(m&&m.name)}"></label>
-  <label class="f"><span>Floor</span><input id="efl" list="fls" autocomplete="off" placeholder="Ground floor" value="${esc(m&&m.floor)}"><datalist id="fls">${fl.map(f=>`<option value="${esc(f)}">`).join('')}</datalist></label>
-  <label class="f"><span>Where on the floor</span><input id="ea" autocomplete="off" placeholder="Back left, by the windows" value="${esc(m&&m.area)}"></label>
+  <label class="f"><span>Floor</span><input id="efl" list="fls" autocomplete="off" placeholder="1 for ground, 2 for upstairs" value="${esc(m&&m.floor)}"><datalist id="fls">${fl.map(f=>`<option value="${esc(f)}">`).join('')}</datalist></label>
+  <label class="f"><span>Where on the floor</span><input id="ea" autocomplete="off" placeholder="Back left" value="${esc(m&&m.area)}"></label>
   <label class="f"><span>Measured in</span><select id="eu">${[['kg','Kilograms (kg)'],['lb','Pounds (lb)'],['level','Pin or level number'],['body','Bodyweight (reps and sets only)'],['cardio','Cardio (minutes and distance)']].map(([k,v])=>`<option value="${k}"${((m&&m.unit)||'kg')===k?' selected':''}>${v}</option>`).join('')}</select></label>
   <label class="f" id="estf"><span>The + and − buttons change the weight by</span><input id="est" type="number" inputmode="decimal" step="any" min="0" value="${m&&m.step>0?esc(String(m.step)):''}"></label>
   <div class="f"><label class="ck"><input type="checkbox" id="eas"${m&&m.assist?' checked':''}><span><b>Assisted machine</b><small>A seat or pad helps you, like assisted dips or pull ups, so less weight means progress</small></span></label></div>
