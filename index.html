@@ -284,6 +284,26 @@ header,main{overflow-x:clip}
 .sumr .chg{text-align:right;flex:none;max-width:48%;font-size:14px;color:var(--ink)}
 .sumr .chg.up{color:light-dark(#0a7a3d,#5fd38d)}
 .sumr .chg.dn{color:var(--mute)}
+.srow{display:flex;gap:8px;align-items:stretch;margin-top:4px}
+.srow .search{margin-top:0;flex:1}
+.mapbtn{flex:none;min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-size:15px;font-weight:600;padding:0 12px;display:flex;align-items:center;gap:6px}
+.mapg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0}
+.mapg button{min-height:66px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
+.mapg button span{font-size:13px;color:var(--mute)}
+.mapg button b{font-size:22px;font-weight:700}
+.mapg button.z{opacity:.45}
+.mapg button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.mapg button[aria-pressed=true] span{color:var(--bg)}
+.mapfl{margin:0 0 10px}
+.mapnp{margin:8px 0 0;width:100%;min-height:40px;border:1.5px dashed var(--line);border-radius:10px;background:none;color:var(--ink);font-size:14px}
+.mapnp[aria-pressed=true]{border-style:solid;border-color:var(--ink)}
+.mapres{margin-top:12px}
+.mapres h3{font-size:16px;margin:0 0 6px}
+.mapm{display:flex;width:100%;align-items:center;gap:12px;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:8px 2px;color:var(--ink)}
+.mapm .thumb{flex:none;width:56px;height:56px;border-radius:10px;overflow:hidden;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--mute)}
+.mapm .thumb img{width:100%;height:100%;object-fit:cover}
+.mapm b{display:block;font-weight:600}
+.mapm small{display:block;color:var(--mute);font-size:13px}
 </style>
 </head>
 <body>
@@ -303,7 +323,7 @@ header,main{overflow-x:clip}
   <div class="wrap">
     <div class="chips" id="wks"></div>
     <div class="chips" id="floors" hidden></div>
-    <input class="search" id="search" type="search" placeholder="Find a machine" aria-label="Find a machine" autocomplete="off">
+    <div class="srow"><input class="search" id="search" type="search" placeholder="Find a machine" aria-label="Find a machine" autocomplete="off"><button type="button" class="mapbtn" id="mapbtn" aria-label="Find a machine on a map of the gym"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Map</button></div>
   </div>
 </div>
 <main class="wrap" id="list"><p class="empty">Loading your machines…</p></main>
@@ -555,6 +575,21 @@ function openSum(){const pid=cur,p=S.people[pid];if(!p)return;const tk=dayKey(Da
     return `<button type="button" class="sumr" data-a="sumopen" data-m="${esc(m.id)}"><div><b>${esc(m.name)}${isB?' <span role="img" aria-label="New best">🏆</span>':''}</b><span>${esc(did+(lt?' · lighter':''))}</span></div><div class="chg ${cl}">${esc(isB?'New best'+(chg&&chg!=='First time'?'. '+chg:''):chg)}</div></button>`}).join('');
   const g=goalOf(pid),n=g?weekDays(pid):0,tot=[up&&up+' up',same&&same+' same',dn&&dn+' down',nb&&nb+(nb===1?' new best':' new bests')].filter(Boolean).join(', ');
   openSheet('sum',head(p.name+"'s summary")+`<p class="sumh">${esc('Today · '+fmtDate(Date.now())+' · '+rows.length+(rows.length===1?' machine':' machines')+(tot?' · '+tot:''))}</p>${g?`<p class="sumg">${esc('This week: '+n+' of '+g+(n>=g?' ✓ goal reached':''))}</p>`:''}<label class="seat"><span>${esc(p.name+"'s note for today")}</span><input id="sumnote" maxlength="120" autocomplete="off" placeholder="For example knee sore today" value="${esc(dnOf(pid,tk))}"></label>${items||'<p class="empty">Nothing saved today yet.</p>'}<p class="htip">Tap a machine to open it.</p>`)}
+let mapF=null,mapP=null;
+function mapPool(){const hp=cur&&S.people[cur]?cur:null,hid=hidOf(hp);return {hp,all:machines(),ms:machines().filter(m=>!hid.has(m.id))}}
+function openMap(){const {ms}=mapPool(),fs=[...new Set(ms.map(m=>m.floor||''))].sort(flCmp);
+  if(mapF==null||!fs.includes(mapF)){const pf=floorF!=='*'&&fs.includes(floorF)?floorF:null;mapF=pf!=null?pf:(fs.find(f=>ms.some(m=>(m.floor||'')===f&&posName(m.pos)))??fs[0]??'')}
+  mapP=null;openSheet('map',head('Where are you standing?')+'<div id="mapb"></div>');drawMap()}
+function drawMap(){const el=$('#mapb');if(!el)return;const {hp,all,ms}=mapPool(),fs=[...new Set(ms.map(m=>m.floor||''))].sort(flCmp);
+  if(!fs.includes(mapF))mapF=fs[0]??'';const on=ms.filter(m=>(m.floor||'')===mapF),cnt=k=>on.filter(m=>(posName(m.pos)?m.pos:'')===k).length,np=cnt('');
+  const placed=on.length-np;
+  let res='';if(mapP!=null){const sel=on.filter(m=>(posName(m.pos)?m.pos:'')===mapP).sort((a,b)=>ordOf(a)-ordOf(b)||nat(a.name,b.name));
+    res=`<div class="mapres"><h3>${esc((mapP?posName(mapP):'Not on the map yet')+(fs.length>1||mapF?' · '+floorName(mapF):''))}</h3>${sel.length?sel.map(m=>`<button type="button" class="mapm" data-a="sumopen" data-m="${esc(m.id)}"><span class="thumb">${thumbOf(m)?`<img src="${esc(photoUrl(thumbOf(m)))}" alt="" loading="lazy">`:ICON}</span><span><b>${esc(m.name)}</b>${m.area?`<small>${esc(m.area)}</small>`:''}</span></button>`).join(''):'<p class="empty">No machines on this square.</p>'}</div>`}
+  const nh=hp?all.filter(m=>(m.floor||'')===mapF).length-on.length:0;
+  el.innerHTML=`${fs.length>1?`<div class="flb mapfl">${fs.map(f=>`<button type="button" data-a="mapfl" data-fl="${esc(f)}" aria-pressed="${f===mapF}">${esc(f?floorName(f):'No floor set')}</button>`).join('')}</div>`:''}
+  <p class="hint">Tap the square you are standing in.</p><div class="posc">Back of the gym</div><div class="mapg">${POS.map(([k,v])=>{const n=cnt(k);return `<button type="button" data-a="mappos" data-pos="${k}" aria-pressed="${mapP===k}" class="${n?'':'z'}" aria-label="${esc(v+', '+n+(n===1?' machine':' machines'))}"><span>${esc(v)}</span><b>${n}</b></button>`}).join('')}</div><div class="posc">Front (entrance)</div>
+  ${np?`<button type="button" class="mapnp" data-a="mappos" data-pos="" aria-pressed="${mapP===''}">${esc('Not on the map yet ('+np+')')}</button>`:''}
+  ${!placed&&on.length?'<p class="htip">Set the square for each machine in Edit machine, under Where on the floor.</p>':''}${nh>0?`<p class="htip">${esc(nh===1?'1 machine hidden for '+S.people[hp].name+' is not shown.':nh+' machines hidden for '+S.people[hp].name+' are not shown.')}</p>`:''}${res}`}
 function renderWho(){renderRemind();
   const ps=people();
   if(loaded.people&&cur&&!S.people[cur])cur=null;
@@ -1011,6 +1046,7 @@ window.addEventListener('popstate',()=>{
 });
 $('#wks').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;if(b.dataset.w==='+'){openWorkout();return}wk=b.dataset.w;showHid=false;keep('gymlog.wk',wk);render()});
 $('#floors').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;floorF=b.dataset.f;keep('gymlog.floor',floorF);render()});
+$('#mapbtn').addEventListener('click',openMap);
 $('#search').addEventListener('input',e=>{query=e.target.value;renderList()});
 $('#list').addEventListener('click',e=>{
   const c=e.target.closest('[data-m]');if(c){openDetail(c.dataset.m);return}
@@ -1065,6 +1101,8 @@ $('#sheet').addEventListener('click',async e=>{
   else if(a==='minus'||a==='plus'){const m=S.machines[openId],st=stepOf(m),i=$('#lw');let v=parseFloat(i.value);if(!isFinite(v))v=0;v=a==='plus'?v+st:Math.max(0,v-st);i.value=fmtW(v)}
   else if(a==='seat')openSeat();
   else if(a==='dnote')openDn();
+  else if(a==='mapfl'){mapF=b.dataset.fl;mapP=null;drawMap()}
+  else if(a==='mappos'){mapP=mapP===b.dataset.pos?null:b.dataset.pos;drawMap();const r=$('.mapres');if(r&&r.scrollIntoView)r.scrollIntoView({block:'nearest',behavior:'smooth'})}
   else if(a==='sumopen'){if(S.machines[b.dataset.m])openDetail(b.dataset.m)}
   else if(a==='hide'){const pid=cur,mid=openId,p=S.people[pid],m=S.machines[mid];if(!p||!m)return;const on=!hidOf(pid).has(mid);setHide(pid,mid,on);
     if(on){closeSheet();render();toast(`${m.name} is hidden from ${p.name}'s list. Find it under Hidden at the bottom.`,'Undo',()=>{setHide(pid,mid,false);render()})}
