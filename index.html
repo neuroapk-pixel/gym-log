@@ -382,15 +382,18 @@ const list=c=>Object.entries(S[c]).map(([id,v])=>({...v,id}));
 const nat=(a,b)=>String(a||'').localeCompare(String(b||''),undefined,{numeric:true,sensitivity:'base'});
 const people=()=>list('people').sort((a,b)=>(a.o||0)-(b.o||0)||nat(a.name,b.name));
 const ordOf=m=>typeof m.ord==='number'?m.ord:1e9;
-const machines=()=>list('machines').sort((a,b)=>nat(a.floor,b.floor)||ordOf(a)-ordOf(b)||posIdx(a)-posIdx(b)||nat(a.area,b.area)||nat(a.name,b.name));
-const POS=[['FL','Front left'],['FC','Front centre'],['FR','Front right'],['ML','Middle left'],['C','Centre'],['MR','Middle right'],['BL','Back left'],['BC','Back centre'],['BR','Back right']];
+const flKey=f=>{f=String(f||'');return /^\d+$/.test(f)?+f:/^cardio$/i.test(f)?1.5:f?1000:2000};
+const flCmp=(a,b)=>flKey(a)-flKey(b)||nat(a,b);
+const machines=()=>list('machines').sort((a,b)=>flCmp(a.floor,b.floor)||ordOf(a)-ordOf(b)||posIdx(a)-posIdx(b)||nat(a.area,b.area)||nat(a.name,b.name));
+const POS=[['FL','Back left'],['FC','Back centre'],['FR','Back right'],['ML','Middle left'],['C','Centre'],['MR','Middle right'],['BL','Front left'],['BC','Front centre'],['BR','Front right']];
+const POSORD=['BL','BC','BR','ML','C','MR','FL','FC','FR'];
 const posName=p=>{const x=POS.find(z=>z[0]===p);return x?x[1]:''};
-const posIdx=m=>{const i=POS.findIndex(z=>z[0]===(m&&m.pos));return i<0?99:i};
+const posIdx=m=>{const i=POSORD.indexOf(m&&m.pos);return i<0?99:i};
 const areaTxt=m=>[posName(m.pos),m.area].filter(Boolean).join(', ');
-const floorName=f=>!f?'No floor set':/^\d+$/.test(f)?'Floor '+f:f;
+const floorName=f=>!f?'No floor set':/^cardio$/i.test(f)?'Cardio floor':/^\d+$/.test(f)?'Floor '+f:f;
 const workouts=()=>list('workouts').sort((a,b)=>(a.o||0)-(b.o||0)||nat(a.name,b.name));
 const itemsOf=w=>w&&Array.isArray(w.items)?w.items:[];
-const floors=()=>[...new Set(list('machines').map(m=>m.floor||''))].sort(nat);
+const floors=()=>[...new Set(list('machines').map(m=>m.floor||''))].sort(flCmp);
 const hist=(p,m)=>{const l=S.logs[p+'__'+m];return l&&Array.isArray(l.h)?l.h:[]};
 const lastOf=(p,m)=>hist(p,m)[0]||null;
 const fmtW=w=>String(Math.round(Number(w)*100)/100);
@@ -725,8 +728,8 @@ function openEdit(id){
   const inW=w=>m?itemsOf(w).includes(id):w.id===wk;
   openSheet('edit',head(m?'Edit machine':'Add a machine')+`<form id="ef" novalidate>
   <label class="f"><span>Name</span><input id="en" autocomplete="off" placeholder="Leg press" value="${esc(m&&m.name)}"></label>
-  <div class="f"><span id="efll">Floor</span><input type="hidden" id="efl" value="${esc(m&&m.floor)}"><div class="flb" role="group" aria-labelledby="efll">${[...new Set(['1','2',...fl,...(m&&m.floor?[m.floor]:[])])].map(f=>`<button type="button" data-a="setfl" data-fl="${esc(f)}" aria-pressed="${(m&&m.floor||'')===f}">${esc(f==='1'?'1 (ground)':f==='2'?'2 (upstairs)':f)}</button>`).join('')}</div></div>
-  <div class="f"><span id="eposl">Where on the floor</span><input type="hidden" id="epos" value="${esc(m&&posName(m.pos)?m.pos:'')}"><div class="posc">Front of the gym</div><div class="posg" role="group" aria-labelledby="eposl">${POS.map(([k,v])=>`<button type="button" data-a="setpos" data-pos="${k}" aria-pressed="${(m&&m.pos)===k}">${esc(v)}</button>`).join('')}</div><div class="posc">Back</div></div>
+  <div class="f"><span id="efll">Floor</span><input type="hidden" id="efl" value="${esc(m&&m.floor)}"><div class="flb" role="group" aria-labelledby="efll">${[...new Set(['1','Cardio','2',...fl,...(m&&m.floor?[m.floor]:[])])].map(f=>`<button type="button" data-a="setfl" data-fl="${esc(f)}" aria-pressed="${(m&&m.floor||'')===f}">${esc(f==='1'?'1 (ground)':f==='2'?'2 (upstairs)':f)}</button>`).join('')}</div></div>
+  <div class="f"><span id="eposl">Where on the floor</span><input type="hidden" id="epos" value="${esc(m&&posName(m.pos)?m.pos:'')}"><div class="posc">Back of the gym</div><div class="posg" role="group" aria-labelledby="eposl">${POS.map(([k,v])=>`<button type="button" data-a="setpos" data-pos="${k}" aria-pressed="${(m&&m.pos)===k}">${esc(v)}</button>`).join('')}</div><div class="posc">Front (entrance)</div></div>
   <label class="f"><span>Extra detail (optional)</span><input id="ea" autocomplete="off" placeholder="By the windows" value="${esc(m&&m.area)}"></label>
   <label class="f"><span>Measured in</span><select id="eu">${[['kg','Kilograms (kg)'],['lb','Pounds (lb)'],['level','Pin or level number'],['body','Bodyweight (reps and sets only)'],['cardio','Cardio (minutes and distance)']].map(([k,v])=>`<option value="${k}"${((m&&m.unit)||'kg')===k?' selected':''}>${v}</option>`).join('')}</select></label>
   <label class="f" id="estf"><span>The + and − buttons change the weight by</span><input id="est" type="number" inputmode="decimal" step="any" min="0" value="${m&&m.step>0?esc(String(m.step)):''}"></label>
