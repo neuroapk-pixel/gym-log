@@ -1,0 +1,4 @@
+Muscle diagrams in this folder were made from the muscle drawings in the wger project
+(https://github.com/wger-project/wger, wger/core/static/images/muscles), which list their
+source as Wikimedia Commons: File:Muscular_system.svg and File:Muscular_system-back.svg.
+The highlighted muscles follow the exercise data in free-exercise-db (yuhonas).
