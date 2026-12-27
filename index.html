@@ -382,6 +382,9 @@ function weekDays(pid){const d=new Date(),st=new Date(d.getFullYear(),d.getMonth
 function doneToday(pid){const k=dayKey(Date.now());for(const l of Object.values(S.logs)){if(!l||l.p!==pid||!Array.isArray(l.h)||!S.machines[l.m])continue;if(l.h.some(e=>dayKey(e.t)===k))return true}return false}
 function ltToday(pid){const k=dayKey(Date.now());for(const l of Object.values(S.logs)){if(!l||l.p!==pid||!Array.isArray(l.h)||!S.machines[l.m])continue;if(l.h.some(e=>e.lt&&dayKey(e.t)===k))return true}return false}
 const dnOf=(pid,k)=>{const p=S.people[pid];return p&&p.dn&&typeof p.dn[k]==='string'?p.dn[k]:''};
+const mnOf=(pid,mid,k)=>{const p=S.people[pid],o=p&&p.mn;const v=o&&typeof o==='object'?o[mid+'|'+k]:'';return typeof v==='string'?v:''};
+function setMn(pid,mid,k,v){const p=S.people[pid];if(!p)return;const o={...(p.mn&&typeof p.mn==='object'?p.mn:{})};const key=mid+'|'+k;if(v)o[key]=v;else delete o[key];
+  const ks=Object.keys(o).sort((a,b)=>(b.split('|')[1]||'').localeCompare(a.split('|')[1]||''));for(const x of ks.slice(400))delete o[x];put('people',pid,{...p,mn:o})}
 function setDn(pid,k,v){const p=S.people[pid];if(!p)return;const o={...(p.dn&&typeof p.dn==='object'?p.dn:{})};if(v)o[k]=v;else delete o[k];
   const ks=Object.keys(o).sort().reverse();for(const x of ks.slice(120))delete o[x];put('people',pid,{...p,dn:o})}
 function bestTs(pid,mid){const m=S.machines[mid],out=new Set();if(!m||isCardio(m))return out;const b=isBody(m),a=isAssist(m)&&!b;
@@ -658,7 +661,7 @@ function openSum(){const pid=cur,p=S.people[pid];if(!p)return;const tk=dayKey(Da
     if(!a)chg='';else if(!bv||bv.k!==a.k)chg=pv?'':'First time';else{const better=a.k==='w'&&isAssist(m)?a.v<bv.v:a.v>bv.v,worse=a.k==='w'&&isAssist(m)?a.v>bv.v:a.v<bv.v,was=fmtW(bv.v)+' '+un(bv.k);
       if(better){up++;cl='up';chg=a.k==='w'&&isAssist(m)?'Less help than last time ('+was+')':'Up from '+was}else if(worse){dn++;cl='dn';chg=a.k==='w'&&isAssist(m)?'More help than last time ('+was+')':'Down from '+was}else{same++;chg='Same as last time'}}
     const pb=bestTs(pid,m.id),isB=td.some(e=>pb.has(e.t)),lt=td.some(e=>e.lt);if(isB)nb++;
-    return `<button type="button" class="sumr" data-a="sumopen" data-m="${esc(m.id)}"><div><b>${esc(m.name)}${isB?' <span role="img" aria-label="New best">🏆</span>':''}</b><span>${esc(did+(lt?' · lighter':''))}</span></div><div class="chg ${cl}">${esc(isB?'New best'+(chg&&chg!=='First time'?'. '+chg:''):chg)}</div></button>`}).join('');
+    return `<button type="button" class="sumr" data-a="sumopen" data-m="${esc(m.id)}"><div><b>${esc(m.name)}${isB?' <span role="img" aria-label="New best">🏆</span>':''}</b><span>${esc(did+(lt?' · lighter':''))}</span>${mnOf(pid,m.id,tk)?`<span>${esc('Note: '+mnOf(pid,m.id,tk))}</span>`:''}</div><div class="chg ${cl}">${esc(isB?'New best'+(chg&&chg!=='First time'?'. '+chg:''):chg)}</div></button>`}).join('');
   const g=goalOf(pid),n=g?weekDays(pid):0,tot=[up&&up+' up',same&&same+' same',dn&&dn+' down',nb&&nb+(nb===1?' new best':' new bests')].filter(Boolean).join(', ');
   openSheet('sum',head(p.name+"'s summary")+`<p class="sumh">${esc('Today · '+fmtDate(Date.now())+' · '+rows.length+(rows.length===1?' machine':' machines')+(tot?' · '+tot:''))}</p>${g?`<p class="sumg">${esc('This week: '+n+' of '+g+(n>=g?' ✓ goal reached':''))}</p>`:''}<label class="seat"><span>${esc(p.name+"'s note for today")}</span><input id="sumnote" maxlength="120" autocomplete="off" placeholder="For example knee sore today" value="${esc(dnOf(pid,tk))}"></label>${items||'<p class="empty">Nothing saved today yet.</p>'}<p class="htip">Tap a machine to open it.</p>`)}
 let mapF=null,mapP=null,retTo=null;
@@ -865,9 +868,9 @@ function seatUI(reset){const t=$('#seattop'),l=$('#seatlink'),box=$('#seatbox');
   l.textContent=n?'Change seat and settings':'+ Add seat and settings'}
 function dnKey(){const v=$('#ld')&&$('#ld').value;return /^\d{4}-\d\d-\d\d$/.test(v||'')?v:dayKey(Date.now())}
 function dnUI(reset){const l=$('#dnlink'),box=$('#dnbox'),i=$('#dnote');if(!l||!box||!i)return;const p=cur&&S.people[cur],k=dnKey(),td=k===dayKey(Date.now());
-  const n=p?dnOf(cur,k):'';l.hidden=!p;if(reset){box.hidden=true}if(document.activeElement!==i)i.value=n;
+  const n=p&&openId?mnOf(cur,openId,k):'';l.hidden=!p;if(reset){box.hidden=true}if(document.activeElement!==i)i.value=n;
   const lab=td?'today':(()=>{const [y,mo,da]=k.split('-').map(Number);return fmtDate(new Date(y,mo-1,da,12).getTime())})();
-  $('#dnl').textContent=(p?p.name+"'s note for ":'Note for ')+lab;l.textContent=n?'Note: '+n:'+ Note for '+lab;if(!box.hidden)l.hidden=true}
+  $('#dnl').textContent=(p?p.name+"'s note on this machine for ":'Note on this machine for ')+lab;l.textContent=n?'Note: '+n:'+ Note for '+lab;if(!box.hidden)l.hidden=true}
 function openDn(){const box=$('#dnbox');if(!box)return;box.hidden=false;$('#dnlink').hidden=true;const i=$('#dnote');if(i)i.focus()}
 function openSeat(){const box=$('#seatbox');if(!box)return;box.hidden=false;$('#seatlink').hidden=true;$('#seattop').hidden=true;const i=$('#lnote');if(i)i.focus()}
 function hideUI(){const b=$('#hidebtn');if(!b)return;const p=cur&&S.people[cur];b.hidden=!p;if(p)b.textContent=hidOf(cur).has(openId)?'Show in '+p.name+"'s list":'Hide from '+p.name+"'s list"}
@@ -911,7 +914,7 @@ function detailParts(){
   $('#dStat').textContent=h.length?'Last done '+whenLong(h[0].t)+' · '+n30+(n30===1?' day':' days')+' in the last 30':'';
   const days=[];for(let i=0;i<h.length;i++){const k=dayKey(h[i].t);let g=days[days.length-1];if(!g||g.k!==k){g={k,t:h[i].t,rows:[]};days.push(g)}g.rows.push(i)}
   const pbs=p?bestTs(cur,openId):new Set();const hb=$('#dHist');if(ed&&$('.hedf')&&hb.contains(document.activeElement))return;
-  hb.innerHTML=h.length?days.map(g=>`<div class="hday">${g.rows.slice().sort((a,b)=>h[a].t-h[b].t||b-a).map((i,j)=>{const e=h[i];if(ed&&ed.i===i&&ed.t===e.t)return edForm(e,m,i);return `<div class="hrow"><span>${j?'':esc(fmtDate(g.t))}</span><button class="hed" type="button" data-a="edh" data-i="${i}" data-t="${e.t}" aria-label="${esc('Change '+entMain(e,m)+' on '+fmtDate(e.t))}"><strong>${esc(entMain(e,m))}${pbs.has(e.t)?'<span class="pb" role="img" aria-label="New best">🏆</span>':''}</strong><span>${esc([entRSL(e,m),e.lt?'lighter':''].filter(Boolean).join(' · '))}</span></button><button class="hedit" type="button" data-a="edh" data-i="${i}" data-t="${e.t}" aria-label="${esc('Edit '+entMain(e,m)+' on '+fmtDate(e.t))}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button class="mini" type="button" data-a="delh" data-i="${i}" aria-label="${esc('Delete '+entMain(e,m)+' on '+fmtDate(e.t))}">×</button></div>`}).join('')}${p&&dnOf(cur,g.k)?`<p class="hnote">${esc('Note: '+dnOf(cur,g.k))}</p>`:''}</div>`).join('')+'<p class="htip">Tap the pencil to fix an entry. × deletes it.</p>':'<p class="empty">Nothing written down yet.</p>';
+  hb.innerHTML=h.length?days.map(g=>`<div class="hday">${g.rows.slice().sort((a,b)=>h[a].t-h[b].t||b-a).map((i,j)=>{const e=h[i];if(ed&&ed.i===i&&ed.t===e.t)return edForm(e,m,i);return `<div class="hrow"><span>${j?'':esc(fmtDate(g.t))}</span><button class="hed" type="button" data-a="edh" data-i="${i}" data-t="${e.t}" aria-label="${esc('Change '+entMain(e,m)+' on '+fmtDate(e.t))}"><strong>${esc(entMain(e,m))}${pbs.has(e.t)?'<span class="pb" role="img" aria-label="New best">🏆</span>':''}</strong><span>${esc([entRSL(e,m),e.lt?'lighter':''].filter(Boolean).join(' · '))}</span></button><button class="hedit" type="button" data-a="edh" data-i="${i}" data-t="${e.t}" aria-label="${esc('Edit '+entMain(e,m)+' on '+fmtDate(e.t))}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button class="mini" type="button" data-a="delh" data-i="${i}" aria-label="${esc('Delete '+entMain(e,m)+' on '+fmtDate(e.t))}">×</button></div>`}).join('')}${p&&mnOf(cur,openId,g.k)?`<p class="hnote">${esc('Note: '+mnOf(cur,openId,g.k))}</p>`:''}</div>`).join('')+'<p class="htip">Tap the pencil to fix an entry. × deletes it.</p>':'<p class="empty">Nothing written down yet.</p>';
 }
 function addEntry(pid,mid,e){const h=[e,...hist(pid,mid)].sort((a,b)=>b.t-a.t).slice(0,200);putLog(pid,mid,h)}
 let saving=false,lastTap={k:'',at:0},ed=null;
@@ -1110,12 +1113,14 @@ function buildWorkbook(){
   for(const m of machines())mach.push([m.name,areaTxt(m),isCardio(m)?'cardio':isBody(m)?'bodyweight':unitOf(m)+(isAssist(m)?', assisted':''),m.notes||'',workouts().filter(w=>itemsOf(w).includes(m.id)).map(w=>w.name).join(', ')]);
   const seat=[['Person','Machine','Seat and settings']];
   for(const p of people())for(const m of machines()){const n=noteOf(p.id,m.id);if(n)seat.push([p.name,m.name,n])}
-  const dnRows=[['Date','Person','Note']];for(const p of people()){const o=p.dn&&typeof p.dn==='object'?p.dn:{};for(const k of Object.keys(o).sort().reverse()){if(!o[k]||!/^\d{4}-\d\d-\d\d$/.test(k))continue;const [y,mo,da]=k.split('-').map(Number);dnRows.push([xdate(new Date(y,mo-1,da,12).getTime()),p.name,o[k]])}}
+  const dnRows=[['Date','Person','Machine','Note']],dnL=[];for(const p of people()){const o=p.dn&&typeof p.dn==='object'?p.dn:{};for(const k of Object.keys(o)){if(!o[k]||!/^\d{4}-\d\d-\d\d$/.test(k))continue;dnL.push([k,p.name,'',o[k]])}
+    const q=p.mn&&typeof p.mn==='object'?p.mn:{};for(const key of Object.keys(q)){const [mid,k]=key.split('|');if(!q[key]||!/^\d{4}-\d\d-\d\d$/.test(k||''))continue;dnL.push([k,p.name,S.machines[mid]?S.machines[mid].name:'',q[key]])}}
+  dnL.sort((a,b)=>b[0].localeCompare(a[0])||nat(a[1],b[1])||nat(a[2],b[2]));for(const r of dnL){const [y,mo,da]=r[0].split('-').map(Number);dnRows.push([xdate(new Date(y,mo-1,da,12).getTime()),r[1],r[2],r[3]])}
   const used=new Set(['All entries','Machines','Seat settings','Day notes']),pSheets=[];
   for(const p of people()){
     let nm=String(p.name||'Person').replace(/[\[\]:*?\/\\]/g,' ').replace(/^'+|'+$/g,'').trim().slice(0,31)||'Person',b=nm,k=2;
     while(used.has(nm.toLowerCase())||used.has(nm)){nm=(b.slice(0,28)+' '+k++)}used.add(nm);used.add(nm.toLowerCase());
-    const rows=[['Machine','Weight or level','Reps','Sets','Date','Change','Minutes','Distance','Distance in','Speed km/h','Incline %','Best','Lighter day','Day note']];let any=false,wA=10;
+    const rows=[['Machine','Weight or level','Reps','Sets','Date','Change','Minutes','Distance','Distance in','Speed km/h','Incline %','Best','Lighter day','Note']];let any=false,wA=10;
     for(const m of machines()){
       const l=S.logs[p.id+'__'+m.id];const h=l&&Array.isArray(l.h)?l.h.slice().sort((a,b)=>a.t-b.t):[];if(!h.length)continue;
       if(any)rows.push([]);any=true;
@@ -1125,13 +1130,13 @@ function buildWorkbook(){
       let day='',pday='';
       for(const e of h){const d=new Date(e.t).toDateString();let chg='';
         if(d!==day){day=d;if(prevOf[d]!=null&&tops[d]!=null)chg=xchg(tops[d]-prevOf[d])}
-        rows.push([first?{b:title}:'',xw(e.w,m),e.r||'',e.s||'',xdate(e.t),chg,e.min||'',e.km||'',e.km&&isCardio(m)?cfgOf(m).du:'',e.sp||'',e.inc||'',pbOf(p,m).has(e.t)?'Best':'',e.lt?'Lighter':'',d!==pday?dnOf(p.id,dayKey(e.t)):'']);pday=d;first=false;
+        rows.push([first?{b:title}:'',xw(e.w,m),e.r||'',e.s||'',xdate(e.t),chg,e.min||'',e.km||'',e.km&&isCardio(m)?cfgOf(m).du:'',e.sp||'',e.inc||'',pbOf(p,m).has(e.t)?'Best':'',e.lt?'Lighter':'',d!==pday?mnOf(p.id,m.id,dayKey(e.t)):'']);pday=d;first=false;
       }
     }
     if(!any)rows.push(['No weights saved yet']);
     pSheets.push([nm,rows,[Math.min(wA,32),10,6,6,10,8,9,7]]);
   }
-  const sheets=[...pSheets,['All entries',hist,[11,Math.min(Math.max(8,...people().map(p=>String(p.name||'').length+2)),20),Math.min(Math.max(10,...machines().map(m=>String(m.name||'').length+2)),32),10,6,6,9,7]],['Machines',mach,[24,18,12,30,24]],['Seat settings',seat,[14,24,34]],['Day notes',dnRows,[11,14,40]]];
+  const sheets=[...pSheets,['All entries',hist,[11,Math.min(Math.max(8,...people().map(p=>String(p.name||'').length+2)),20),Math.min(Math.max(10,...machines().map(m=>String(m.name||'').length+2)),32),10,6,6,9,7]],['Machines',mach,[24,18,12,30,24]],['Seat settings',seat,[14,24,34]],['Day notes',dnRows,[11,14,22,40]]];
   const ct=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`;
   const rels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
   const wb=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((x,i)=>`<sheet name="${xe(x[0])}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`;
@@ -1202,7 +1207,8 @@ $('#scrim').addEventListener('click',e=>{if(e.target.id==='scrim')closeSheet()})
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&phOpen()){closePhoto();return}if(e.key==='Escape'&&$('#cf').hidden&&sheetMode)closeSheet()});
 $('#sheet').addEventListener('change',e=>{
   if(e.target.id==='ld'){dnUI(true);return}
-  if(e.target.id==='dnote'||e.target.id==='sumnote'){if(!cur||!S.people[cur])return;const k=e.target.id==='dnote'?dnKey():dayKey(Date.now()),v=e.target.value.trim().slice(0,120);if(v===dnOf(cur,k))return;setDn(cur,k,v);if(e.target.id==='dnote'){const box=$('#dnbox');if(box)box.hidden=true;dnUI()}toast(v?'Note saved for '+S.people[cur].name:'Note cleared');return}
+  if(e.target.id==='dnote'){if(!cur||!S.people[cur]||!openId||!S.machines[openId])return;const k=dnKey(),v=e.target.value.trim().slice(0,120);if(v===mnOf(cur,openId,k))return;setMn(cur,openId,k,v);const box=$('#dnbox');if(box)box.hidden=true;dnUI();toast(v?'Note saved for '+S.people[cur].name+' on '+S.machines[openId].name:'Note cleared');return}
+  if(e.target.id==='sumnote'){if(!cur||!S.people[cur])return;const k=dayKey(Date.now()),v=e.target.value.trim().slice(0,120);if(v===dnOf(cur,k))return;setDn(cur,k,v);toast(v?'Note saved for '+S.people[cur].name:'Note cleared');return}
   if(e.target.id==='lp'){setCur(e.target.value);ed=null;fillLogger();render()}
   else if(e.target.id==='lnote'){if(!cur||!S.people[cur]||!S.machines[openId])return;const v=e.target.value.trim().slice(0,120);if(v===noteOf(cur,openId))return;putLog(cur,openId,hist(cur,openId),v);seatUI();toast(v?'Seat and settings saved for '+S.people[cur].name:'Seat and settings cleared')}
   else if(e.target.dataset.lo||e.target.dataset.hi||e.target.dataset.need){const id=e.target.dataset.lo||e.target.dataset.hi||e.target.dataset.need,p=S.people[id];if(!p)return;const cp=planOf(id);let lo=cp.lo,hi=cp.hi,need=cp.need;if(e.target.dataset.lo)lo=clampInt(e.target.value,1,50,lo);if(e.target.dataset.hi)hi=clampInt(e.target.value,1,50,hi);if(e.target.dataset.need)need=clampInt(e.target.value,1,4,need);if(hi<lo)[lo,hi]=[hi,lo];put('people',id,{...p,lo,hi,need});drawPeople();toast(`${p.name}: ${lo} to ${hi} reps`)}
