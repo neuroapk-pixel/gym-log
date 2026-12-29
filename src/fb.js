@@ -116,6 +116,13 @@ async function start() {
       return {
         set: o => F.setDoc(r, JSON.parse(JSON.stringify(o))).catch(e => { throw err(e); }),
         delete: () => F.deleteDoc(r).catch(e => { throw err(e); }),
+        // Read the newest copy and write a combined one, so two phones saving at once keep both changes.
+        merge: fn => F.runTransaction(fs, async tx => {
+          const s = await tx.get(r);
+          const next = fn(s.exists() ? s.data() : null);
+          if (next == null) tx.delete(r); else tx.set(r, JSON.parse(JSON.stringify(next)));
+          return next;
+        }).catch(e => { const x = err(e); if (!['permission_denied', 'invalid_argument', 'unauthenticated', 'quota_exceeded'].includes(x.code)) x.code = 'unavailable'; throw x; }),
       };
     },
     collection(c) {
