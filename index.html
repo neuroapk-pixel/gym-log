@@ -58,6 +58,14 @@ h1{font:700 38px/1.05 'Barlow Condensed',sans-serif;margin:0;flex:1}
 #who .chip[aria-pressed=true]{background:#fff;border-color:#fff;color:#1f2128;box-shadow:0 1px 4px rgba(0,0,0,.15)}
 .dot{display:inline-block;flex:none;width:16px;height:16px;border-radius:50%;border:1.5px solid rgba(0,0,0,.28);vertical-align:-3px}
 .prow .dot,.hit .dot,.hchips .dot,.wkhead .dot{border-color:rgba(0,0,0,.2)}
+.wkhead .tot{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.wkhead.alldone{background:#2e9e5b;color:#fff}
+.wkhead.alldone span,.wkhead.alldone .tot{color:#eafff1;font-weight:700;font-size:16px}
+.wkhead.alldone .tot{font-weight:500;font-size:13px}
+.totday{color:var(--mute);font-size:14px;margin:10px 2px 0}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+.confetti i{position:absolute;top:-12px;width:8px;height:12px;border-radius:2px;animation:cfall 1.4s ease-in forwards}
+@keyframes cfall{to{transform:translate(var(--dx),105vh) rotate(var(--r));opacity:.9}}
 .hchips .chip{display:inline-flex;align-items:center;gap:8px}
 .chip.add{border-style:dashed}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;background:var(--ovl,rgba(0,0,0,.18));padding:4px;border-radius:14px}
@@ -788,6 +796,14 @@ function dueRank(ws){const pc=cur&&S.people[cur]?cur:null;if(!pc||reorder)return
   const t=new Map(main.map(w=>[w.id,lastDone(itemsOf(w).filter(i=>S.machines[i]),pc)]));
   const srt=main.map((w,i)=>[w,i]).sort((a,b)=>t.get(a[0].id)-t.get(b[0].id)||a[1]-b[1]).map(x=>x[0]);
   return {ws:[...srt,...add],due:srt[0].id}}
+function fullToday(p,m){if(isCardio(m))return true;const gs=dayGroups(p,m.id,dayKey(Date.now()));return gs.reduce((a,g)=>a+g.s,0)>=planOf(p).sets}
+function todayCount(p){if(!p)return 0;return machines().filter(m=>{const e=lastOf(p,m.id);return e&&daysAgo(e.t)===0}).length}
+function celebrate(p,w,dm){const k=p+'|'+w+'|'+dayKey(Date.now());let seen='';try{seen=localStorage.getItem('gymlog.cel')||''}catch(e){}if(seen===k)return;
+  const lt=Math.max(...dm.map(m=>lastOf(p,m.id).t));keep('gymlog.cel',k);if(Date.now()-lt>120000)return;
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const box=document.createElement('div');box.className='confetti';box.setAttribute('aria-hidden','true');const cols=['#f5b53d','#4fc3f7','#ef5da8','#7ed957','#b388ff','#ff8a65'];
+  for(let i=0;i<60;i++){const c=document.createElement('i');c.style.left=Math.random()*100+'%';c.style.background=cols[i%cols.length];c.style.animationDelay=(Math.random()*.35)+'s';c.style.animationDuration=(1.1+Math.random()*.7)+'s';c.style.setProperty('--dx',(Math.random()*120-60)+'px');c.style.setProperty('--r',(Math.random()*720-360)+'deg');box.append(c)}
+  document.body.append(box);setTimeout(()=>box.remove(),2400)}
 function lastDone(ids,p){let t=0;for(const m of ids)for(const pid of p?[p]:Object.keys(S.people)){const e=lastOf(pid,m);if(e&&e.t>t)t=e.t}return t}
 function renderList(){
   const el=$('#list');
@@ -800,13 +816,15 @@ function renderList(){
   if(wk!=='*'){
     const w=S.workouts[wk],ids=itemsOf(w);pool=pool.filter(m=>ids.includes(m.id)).sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));
     const t=lastDone(ids.filter(i=>S.machines[i]),cur&&S.people[cur]?cur:null);
-    const pc=cur&&S.people[cur]?cur:null,nd=pc?pool.filter(m=>{const e=lastOf(pc,m.id);return e&&daysAgo(e.t)===0}).length:0;
-    const sub=nd?`${nd} of ${pool.length} done today by ${S.people[pc].name}`:pool.length+(pool.length===1?' machine':' machines')+(t?' · last done '+whenLong(t):' · not done yet');
-    top=`<div class="wkhead"><div><b>${esc(w?w.name:'')}</b><span>${esc(sub)}</span></div></div>`;
+    const pc=cur&&S.people[cur]?cur:null,hd=hidOf(pc),vis=pool.filter(m=>!hd.has(m.id)),nv=vis.length,dm=pc?vis.filter(m=>{const e=lastOf(pc,m.id);return e&&daysAgo(e.t)===0}):[],nd=dm.length,all=nd>0&&nd===nv&&dm.every(m=>fullToday(pc,m)),tot=todayCount(pc);
+    const sub=all?`All ${nv} done today 🎉`:nd?`${nv} machines · ${nd} done today`:nv+(nv===1?' machine':' machines')+(t?' · last done '+whenLong(t):' · not done yet');
+    top=`<div class="wkhead${all?' alldone':''}"><div><b>${esc(w?w.name:'')}</b><span>${esc(sub)}</span>${tot>nd?`<small class="tot">${esc(tot+(tot===1?' machine':' machines')+' today in all')}</small>`:''}</div></div>`;
+    if(all&&!reorder)celebrate(pc,wk,dm);
     if(pool.length>1&&!reorder){const v=wsOf();top+=`<div class="wsort" role="group" aria-label="Order of machines"><button type="button" data-act="wsort" data-v="order" aria-pressed="${v==='order'}">In order</button><button type="button" data-act="wsort" data-v="area" aria-pressed="${v==='area'}">By area</button></div>`;
       if(v==='area')pool=pool.map((m,i)=>[m,i]).sort((x,y)=>flCmp(x[0].floor,y[0].floor)||snakeIdx(x[0])-snakeIdx(y[0])||x[1]-y[1]).map(x=>x[0])}
     if(!pool.length){el.innerHTML=top+`<p class="empty">No machines in this workout yet.</p><button class="btn pri" data-act="editw">Add machines to ${esc(w?w.name:'this workout')}</button>`+botTools(false);return}
   }
+  if(wk==='*'&&!reorder){const tc=todayCount(cur&&S.people[cur]?cur:null);if(tc)top+=`<p class="totday">${esc(tc+(tc===1?' machine':' machines')+' done today by '+S.people[cur].name)}</p>`}
   const q=query.trim().toLowerCase();
   const ms=pool.filter(m=>(reorder||q||!hid.has(m.id))&&(floorF==='*'||(m.floor||'')===floorF)&&(!q||[m.name,areaTxt(m),m.floor,m.notes].join(' ').toLowerCase().includes(q)));
   if(!ms.length){el.innerHTML=top+`<p class="empty">${!q&&hp&&pool.some(m=>hid.has(m.id))?esc('All the machines here are hidden for '+S.people[hp].name+'.'):'No machines match.'}</p>`+botTools(false);return}
