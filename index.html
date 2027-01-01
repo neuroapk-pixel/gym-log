@@ -779,6 +779,7 @@ function renderWho(){renderRemind();
 }
 function renderWks(){
   const ws=workouts();
+  autoWk(ws);
   if(loaded.workouts&&wk!=='*'&&!S.workouts[wk])wk=ws.length?ws[0].id:'*';
   if(loaded.workouts&&!wkSet&&wk==='*'&&ws.length){wk=ws[0].id;wkSet=true}
   const dn=dueRank(ws);
@@ -790,6 +791,16 @@ function renderFloors(){
   const el=$('#floors');el.hidden=fs.length<2;
   el.innerHTML=[['*','All floors'],...fs.map(f=>[f,f?floorName(f):'No floor'])].map(([v,t])=>`<button class="chip" data-f="${esc(v)}" aria-pressed="${v===floorF}">${esc(t)}</button>`).join('');
 }
+let wkAuto=false;
+function autoWk(ws){if(wkAuto||!ws.length||!cur||!S.people[cur]||(!loaded.logs&&!Object.keys(S.logs).length))return;wkAuto=true;
+  const tk=dayKey(Date.now()),doneT=id=>{const e=lastOf(cur,id);return !!e&&dayKey(e.t)===tk};
+  const c=ws.map(w=>{const its=itemsOf(w).filter(i=>S.machines[i]&&doneT(i));return {w,n:its.length,t:its.length?Math.max(...its.map(i=>lastOf(cur,i).t)):0}}).filter(x=>x.n);
+  let pick=null;
+  if(c.length){const rem=c.find(x=>x.w.id===wk);const main=c.filter(x=>!isAddon(x.w));
+    pick=rem&&(!isAddon(rem.w)||!main.length)?rem.w:(main.length?main:c).sort((a,b)=>b.n-a.n||b.t-a.t)[0].w}
+  else if(Object.keys(S.machines).some(doneT))return;
+  else{const d=dueRank(ws);pick=d.due?ws.find(w=>w.id===d.due):null}
+  if(pick){wkSet=true;if(pick.id!==wk){wk=pick.id;keep("gymlog.wk",wk)}}}
 function isAddon(w){const its=itemsOf(w).filter(i=>S.machines[i]);return /cardio/i.test(w.name||'')||(its.length>0&&its.every(i=>isCardio(S.machines[i])))}
 function dueRank(ws){const pc=cur&&S.people[cur]?cur:null;if(!pc||reorder)return {ws,due:null};
   const main=ws.filter(w=>!isAddon(w)),add=ws.filter(w=>isAddon(w));if(main.length<2)return {ws,due:null};
@@ -1351,7 +1362,7 @@ window.addEventListener('popstate',()=>{
   hs=Math.max(0,hs-1);
   onBack();
 });
-$('#wks').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;if(b.dataset.w==='+'){openWorkout();return}wk=b.dataset.w;if(showHid){showHid=false;dropMode()}keep('gymlog.wk',wk);render()});
+$('#wks').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;if(b.dataset.w==='+'){openWorkout();return}wk=b.dataset.w;wkAuto=true;wkSet=true;if(showHid){showHid=false;dropMode()}keep('gymlog.wk',wk);render()});
 $('#floors').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;floorF=b.dataset.f;keep('gymlog.floor',floorF);render()});
 $('#mapbtn').addEventListener('click',()=>openMap());
 $('#search').addEventListener('input',e=>{query=e.target.value;renderList()});
